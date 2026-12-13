@@ -16,7 +16,7 @@
                     </div>
                 {% endif %}
                 <div class="profile-identity">
-                    <span class="eyebrow">CAREERCONNECT MEMBER</span>
+                    <span class="eyebrow">CareerConnect member</span>
                     <h1>{{ profile.display_name|default:profile_user.get_full_name|default:profile_user.email }}</h1>
                     {% if profile.headline %}
                         <p class="profile-headline">{{ profile.headline }}</p>
@@ -25,6 +25,16 @@
                     {% if profile.bio %}
                         <p class="profile-bio">{{ profile.bio|linebreaksbr }}</p>
                     {% endif %}
+                    <div class="profile-stats" aria-label="Network statistics">
+                        <span class="profile-stat">
+                            <strong>{{ followers_count }}</strong>
+                            {% if followers_count == 1 %}Follower{% else %}Followers{% endif %}
+                        </span>
+                        <span class="profile-stat">
+                            <strong>{{ following_count }}</strong>
+                            Following
+                        </span>
+                    </div>
                 </div>
                 {% if user.is_authenticated and user.pk == profile_user.pk %}
                     <a class="btn btn-outline-secondary profile-edit-button"
@@ -35,7 +45,7 @@
 
         <div class="profile-posts-heading">
             <div>
-                <span class="eyebrow">COMMUNITY</span>
+                <span class="eyebrow">Community</span>
                 <h2>Recent posts</h2>
             </div>
         </div>
@@ -67,6 +77,60 @@
                 <div class="profile-empty-state">
                     <h3>No public posts yet</h3>
                     <p>When {{ profile.display_name|default:"this member" }} shares an update, it will appear here.</p>
+                </div>
+            {% endfor %}
+        </div>
+
+        <div class="profile-posts-heading">
+            <div>
+                <span class="eyebrow">Publishing</span>
+                <h2>Articles</h2>
+            </div>
+        </div>
+
+        <div class="profile-article-list">
+            {% for article in articles %}
+                <article class="profile-article-card">
+                    <div class="profile-article-heading">
+                        <h3>
+                            <a class="profile-article-title"
+                               href="{% url 'articles:article_detail' article.slug %}">
+                                {{ article.title }}
+                            </a>
+                        </h3>
+                        {% if article.status != "PUBLISHED" %}
+                            <span class="badge rounded-pill {% if article.status == 'DRAFT' %}text-bg-warning{% elif article.status == 'REMOVED' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">
+                                {{ article.get_status_display }}
+                            </span>
+                        {% endif %}
+                    </div>
+                    <p class="profile-article-excerpt">
+                        {{ article.excerpt|default:article.body|truncatewords:28 }}
+                    </p>
+                    <div class="profile-article-footer">
+                        <span class="small text-secondary">
+                            {{ article.category.name }}
+                            {% if article.published_at %}
+                                <span aria-hidden="true">&middot;</span>
+                                {{ article.published_at|date:"M j, Y" }}
+                            {% endif %}
+                        </span>
+                        <a class="btn btn-sm btn-outline-secondary"
+                           href="{% url 'articles:article_detail' article.slug %}">Read</a>
+                        {% if user.is_authenticated and user.pk == profile_user.pk and article.status != "REMOVED" %}
+                            <a class="btn btn-sm btn-outline-primary"
+                               href="{% url 'articles:article_edit' article.slug %}">Edit</a>
+                        {% endif %}
+                    </div>
+                </article>
+            {% empty %}
+                <div class="profile-empty-state">
+                    <h3>No articles published yet.</h3>
+                    {% if user.is_authenticated and user.pk == profile_user.pk %}
+                        <p>Articles you publish or save as drafts will appear here.</p>
+                    {% else %}
+                        <p>Published articles from this member will appear here.</p>
+                    {% endif %}
                 </div>
             {% endfor %}
         </div>

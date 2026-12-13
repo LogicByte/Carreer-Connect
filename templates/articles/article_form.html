@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block title %}{% if article %}Edit article{% else %}Write an article{% endif %} | CareerConnect{% endblock %}
+
+{% block content %}
+<section class="recruitment-shell">
+    <div class="container">
+        <div class="application-form-card">
+            {% if article %}
+                <a class="recruitment-back-link" href="{% url 'articles:article_detail' article.slug %}">&larr; Back to article</a>
+            {% else %}
+                <a class="recruitment-back-link" href="{% url 'articles:article_list' %}">&larr; Articles</a>
+            {% endif %}
+            <header class="application-form-heading">
+                <span class="eyebrow">Contribute</span>
+                <h1>{% if article %}Edit article{% else %}Write an article{% endif %}</h1>
+                <p>{% if article %}Update your article or change its publishing status.{% else %}Share something useful with the CareerConnect community.{% endif %}</p>
+            </header>
+
+            {% if form.non_field_errors %}
+                <div class="alert alert-danger" role="alert">
+                    {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+                </div>
+            {% endif %}
+
+            <form method="post" enctype="multipart/form-data" novalidate>
+                {% csrf_token %}
+                <div class="mb-4">
+                    <label class="form-label" for="{{ form.title.id_for_label }}">Title</label>
+                    {{ form.title }}
+                    {% for error in form.title.errors %}
+                        <div class="invalid-feedback d-block">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                <div class="mb-4">
+                    <label class="form-label" for="{{ form.excerpt.id_for_label }}">Excerpt <span class="optional-label">Optional</span></label>
+                    {{ form.excerpt }}
+                    {% for error in form.excerpt.errors %}
+                        <div class="invalid-feedback d-block">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                <div class="mb-4">
+                    <label class="form-label" for="{{ form.body.id_for_label }}">Article body</label>
+                    {{ form.body }}
+                    {% for error in form.body.errors %}
+                        <div class="invalid-feedback d-block">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                <div class="mb-4">
+                    <label class="form-label" for="{{ form.cover_image.id_for_label }}">Cover image <span class="optional-label">Optional</span></label>
+                    {{ form.cover_image }}
+                    {% for error in form.cover_image.errors %}
+                        <div class="invalid-feedback d-block">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label class="form-label" for="{{ form.category.id_for_label }}">Category</label>
+                        {{ form.category }}
+                        {% for error in form.category.errors %}
+                            <div class="invalid-feedback d-block">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="{{ form.status.id_for_label }}">Publishing status</label>
+                        {{ form.status }}
+                        {% for error in form.status.errors %}
+                            <div class="invalid-feedback d-block">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label" for="{{ form.tags.id_for_label }}">Tags <span class="optional-label">Choose up to 5</span></label>
+                    {{ form.tags }}
+                    {% for error in form.tags.errors %}
+                        <div class="invalid-feedback d-block">{{ error }}</div>
+                    {% endfor %}
+                    <div class="form-text">Hold Ctrl (Windows) or Command (Mac) to select multiple tags.</div>
+                </div>
+                <div class="d-flex flex-column flex-sm-row justify-content-end gap-2">
+                    {% if article %}
+                        <a class="btn btn-light" href="{% url 'articles:article_detail' article.slug %}">Cancel</a>
+                    {% else %}
+                        <a class="btn btn-light" href="{% url 'articles:article_list' %}">Cancel</a>
+                    {% endif %}
+                    <button class="btn btn-primary" type="submit">{% if article %}Save changes{% else %}Save article{% endif %}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</section>
+{% endblock %}

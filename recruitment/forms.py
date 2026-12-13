@@ -1,6 +1,32 @@
 from django import forms
 
-from .models import JobApplication, Resume
+from .models import Company, JobApplication, Resume
+
+
+class CompanyCreationForm(forms.ModelForm):
+    class Meta:
+        model = Company
+        fields = ("name",)
+        widgets = {
+            "name": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "autocomplete": "organization",
+                    "placeholder": "Company name",
+                }
+            ),
+        }
+
+
+class ApplicationStatusForm(forms.Form):
+    status = forms.ChoiceField(
+        choices=(),
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+
+    def __init__(self, *args, choices=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["status"].choices = [("", "Choose a status"), *choices]
 
 
 class ApplicationForm(forms.ModelForm):

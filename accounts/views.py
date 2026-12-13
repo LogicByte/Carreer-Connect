@@ -7,7 +7,8 @@ from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from networking.models import Post
+from articles.models import Article
+from networking.models import Follow, Post
 
 from .forms import (
     CustomUserCreationForm,
@@ -71,6 +72,8 @@ def login_view(request):
 def profile_view(request, username):
     profile_user = get_object_or_404(User, email__iexact=username)
     profile, _ = UserProfile.objects.get_or_create(user=profile_user)
+    followers_count = Follow.objects.filter(followed=profile_user).count()
+    following_count = Follow.objects.filter(follower=profile_user).count()
 
     posts = (
         Post.objects.filter(
@@ -86,6 +89,14 @@ def profile_view(request, username):
         .prefetch_related("images")
         .order_by("-created_at", "-pk")[:10]
     )
+    articles = Article.objects.filter(author=profile_user)
+    if request.user != profile_user:
+        articles = articles.filter(status=Article.Status.PUBLISHED)
+    articles = (
+        articles.select_related("category")
+        .prefetch_related("tags")
+        .order_by("-published_at", "-pk")
+    )
     return render(
         request,
         "accounts/profile.html",
@@ -93,6 +104,9 @@ def profile_view(request, username):
             "profile_user": profile_user,
             "profile": profile,
             "posts": posts,
+            "followers_count": followers_count,
+            "following_count": following_count,
+            "articles": articles,
         },
     )
 

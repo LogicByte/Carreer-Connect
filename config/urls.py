@@ -25,6 +25,7 @@ urlpatterns = [
     path('accounts/', include('accounts.urls')),
     path('feed/', include('networking.urls')),
     path('jobs/', include('recruitment.urls')),
+    path('articles/', include('articles.urls')),
     path(
         '',
         RedirectView.as_view(pattern_name='networking:feed', permanent=False),

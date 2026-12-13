@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     'accounts',
     'networking',
     'recruitment',
+    'articles',
 ]
 
 MIDDLEWARE = [

@@ -2,6 +2,9 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from articles.models import Article, ArticleCategory
+from networking.models import Follow
+
 from .models import UserProfile
 
 
@@ -40,6 +43,65 @@ class UserProfileTests(TestCase):
             [post.pk for post in response.context["posts"]],
             [public_post.pk],
         )
+
+    def test_profile_shows_follow_stats_and_public_articles_to_visitors(self):
+        user_model = get_user_model()
+        follower = user_model.objects.create_user(
+            email="follower@example.test",
+            password="test-password",
+        )
+        followed = user_model.objects.create_user(
+            email="followed@example.test",
+            password="test-password",
+        )
+        Follow.objects.create(follower=follower, followed=self.user)
+        Follow.objects.create(follower=self.user, followed=followed)
+
+        category = ArticleCategory.objects.create(
+            name="Career Advice",
+            slug="career-advice-profile-test",
+        )
+        published_article = Article.objects.create(
+            author=self.user,
+            category=category,
+            title="A published article",
+            slug="published-profile-test",
+            body="Published article content.",
+            status=Article.Status.PUBLISHED,
+        )
+        Article.objects.create(
+            author=self.user,
+            category=category,
+            title="A private draft",
+            slug="draft-profile-test",
+            body="Draft article content.",
+            status=Article.Status.DRAFT,
+        )
+        profile_url = reverse(
+            "accounts:profile",
+            kwargs={"username": self.user.email},
+        )
+
+        visitor_response = self.client.get(profile_url, HTTP_HOST="localhost")
+
+        self.assertEqual(visitor_response.status_code, 200)
+        self.assertEqual(visitor_response.context["followers_count"], 1)
+        self.assertEqual(visitor_response.context["following_count"], 1)
+        self.assertEqual(
+            list(visitor_response.context["articles"]),
+            [published_article],
+        )
+        self.assertContains(visitor_response, "A published article")
+        self.assertNotContains(visitor_response, "A private draft")
+
+        self.client.force_login(self.user)
+        owner_response = self.client.get(profile_url, HTTP_HOST="localhost")
+
+        self.assertEqual(
+            {article.status for article in owner_response.context["articles"]},
+            {Article.Status.PUBLISHED, Article.Status.DRAFT},
+        )
+        self.assertContains(owner_response, "Draft")
 
     def test_profile_edit_updates_email_and_profile_fields(self):
         self.client.force_login(self.user)

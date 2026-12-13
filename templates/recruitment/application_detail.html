@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block title %}Application for {{ application.job.title }} | CareerConnect{% endblock %}
+
+{% block content %}
+<section class="recruitment-shell">
+    <div class="container">
+        <a class="recruitment-back-link" href="{% url 'recruitment:employer_job_list' company.slug %}">
+            &larr; {{ company.name }} jobs
+        </a>
+
+        <header class="mb-4">
+            <span class="eyebrow">Application review</span>
+            <h1 class="h2 mb-1">{{ application.job.title }}</h1>
+            <p class="text-secondary mb-0">Submitted {{ application.submitted_at|date:"F j, Y" }}</p>
+        </header>
+
+        <div class="row g-4 align-items-start">
+            <div class="col-lg-8">
+                <article class="job-detail-card mb-4">
+                    <header class="d-flex align-items-center gap-3">
+                        {% if application.applicant.profile.avatar %}
+                            <img class="rounded-circle object-fit-cover" src="{{ application.applicant.profile.avatar.url }}"
+                                 alt="" width="56" height="56">
+                        {% else %}
+                            <div class="job-company-mark" aria-hidden="true">
+                                {{ application.applicant.profile.display_name|default:application.applicant.email|first|upper }}
+                            </div>
+                        {% endif %}
+                        <div>
+                            <span class="eyebrow">Candidate</span>
+                            <h2 class="h5 mb-1">
+                                <a class="job-title-link"
+                                   href="{% url 'accounts:profile' username=application.applicant.email %}">
+                                    {{ application.applicant.profile.display_name|default:application.applicant.get_full_name|default:application.applicant.email }}
+                                </a>
+                            </h2>
+                            {% if application.applicant.profile.headline %}
+                                <p class="text-secondary mb-0">{{ application.applicant.profile.headline }}</p>
+                            {% endif %}
+                        </div>
+                    </header>
+                    {% if application.applicant.profile.bio %}
+                        <hr class="my-4">
+                        <h3 class="h6">About the candidate</h3>
+                        <p class="text-secondary mb-0">{{ application.applicant.profile.bio }}</p>
+                    {% endif %}
+                    <hr class="my-4">
+                    <h3 class="h6">Submitted resume</h3>
+                    <a class="btn btn-outline-primary btn-sm" href="{{ application.resume.file.url }}" download>
+                        Download {{ application.resume.label }}
+                    </a>
+                </article>
+
+                <article class="job-detail-card">
+                    <h2 class="h5 mb-3">Cover letter</h2>
+                    {% if application.cover_letter %}
+                        <div class="job-description">{{ application.cover_letter|linebreaks }}</div>
+                    {% else %}
+                        <p class="text-secondary mb-0">No cover letter was included.</p>
+                    {% endif %}
+                </article>
+            </div>
+
+            <aside class="col-lg-4">
+                <section class="application-card mb-4">
+                    <span class="eyebrow">Current status</span>
+                    <p class="application-state mt-2 mb-4">
+                        <strong>{{ application.get_status_display }}</strong>
+                    </p>
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger" role="alert">
+                            {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+                        </div>
+                    {% endif %}
+                    {% if can_update_status %}
+                        <form method="post">
+                            {% csrf_token %}
+                            <label class="form-label" for="{{ form.status.id_for_label }}">Move application to</label>
+                            {{ form.status }}
+                            {% for error in form.status.errors %}
+                                <div class="invalid-feedback d-block">{{ error }}</div>
+                            {% endfor %}
+                            <button class="btn btn-primary w-100 mt-3" type="submit">Update status</button>
+                        </form>
+                    {% else %}
+                        <p class="text-secondary mb-0">This application is in a final status.</p>
+                    {% endif %}
+                </section>
+
+                <section class="application-card">
+                    <span class="eyebrow">Status history</span>
+                    <ol class="list-unstyled mt-3 mb-0">
+                        <li class="position-relative ps-4 pb-3 border-start">
+                            <span class="position-absolute top-0 start-0 translate-middle badge rounded-pill bg-primary">&nbsp;</span>
+                            <strong class="d-block">Submitted</strong>
+                            <time class="small text-secondary" datetime="{{ application.submitted_at|date:'c' }}">
+                                {{ application.submitted_at|date:"M j, Y · g:i A" }}
+                            </time>
+                        </li>
+                        {% for entry in status_history %}
+                            <li class="position-relative ps-4 pb-3 {% if not forloop.last %}border-start{% endif %}">
+                                <span class="position-absolute top-0 start-0 translate-middle badge rounded-pill bg-primary">&nbsp;</span>
+                                <strong class="d-block">{{ entry.get_new_status_display }}</strong>
+                                <span class="small text-secondary d-block">
+                                    {{ entry.changed_by.profile.display_name|default:entry.changed_by.email }}
+                                </span>
+                                <time class="small text-secondary" datetime="{{ entry.changed_at|date:'c' }}">
+                                    {{ entry.changed_at|date:"M j, Y · g:i A" }}
+                                </time>
+                            </li>
+                        {% endfor %}
+                    </ol>
+                </section>
+            </aside>
+        </div>
+    </div>
+</section>
+{% endblock %}

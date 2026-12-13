@@ -24,6 +24,45 @@ class Company(models.Model):
         return self.name
 
 
+class CompanyMembership(models.Model):
+    class Role(models.TextChoices):
+        OWNER = "OWNER", "Owner"
+        ADMIN = "ADMIN", "Admin"
+        RECRUITER = "RECRUITER", "Recruiter"
+
+    class Status(models.TextChoices):
+        ACTIVE = "ACTIVE", "Active"
+        INACTIVE = "INACTIVE", "Inactive"
+
+    company = models.ForeignKey(
+        Company,
+        on_delete=models.CASCADE,
+        related_name="memberships",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="company_memberships",
+    )
+    role = models.CharField(max_length=10, choices=Role.choices)
+    status = models.CharField(
+        max_length=8,
+        choices=Status.choices,
+        default=Status.ACTIVE,
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("company", "user"),
+                name="recruitment_company_user_uniq",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.user} — {self.company} ({self.get_role_display()})"
+
+
 class Job(models.Model):
     class Status(models.TextChoices):
         DRAFT = "DRAFT", "Draft"
@@ -117,3 +156,31 @@ class JobApplication(models.Model):
 
     def __str__(self):
         return f"{self.applicant} — {self.job}"
+
+
+class ApplicationStatusHistory(models.Model):
+    application = models.ForeignKey(
+        JobApplication,
+        on_delete=models.CASCADE,
+        related_name="status_history",
+    )
+    previous_status = models.CharField(
+        max_length=14,
+        choices=JobApplication.Status.choices,
+    )
+    new_status = models.CharField(
+        max_length=14,
+        choices=JobApplication.Status.choices,
+    )
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="application_status_changes",
+    )
+    changed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("changed_at", "pk")
+
+    def __str__(self):
+        return f"{self.application}: {self.previous_status} → {self.new_status}"

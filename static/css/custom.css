@@ -721,6 +721,27 @@ a:hover {
     overflow-wrap: anywhere;
 }
 
+.profile-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    margin-top: 1rem;
+}
+
+.profile-stat {
+    padding: 0.4rem 0.7rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    background: #f8fafc;
+    color: #64748b;
+    font-size: 0.82rem;
+}
+
+.profile-stat strong {
+    color: var(--cc-indigo);
+    font-weight: 720;
+}
+
 .profile-bio {
     margin: 1rem 0 0;
     color: #475569;
@@ -797,6 +818,50 @@ a:hover {
     max-height: 260px;
     aspect-ratio: 4 / 3;
     object-fit: cover;
+}
+
+.profile-article-list {
+    display: grid;
+    gap: 0.9rem;
+}
+
+.profile-article-card {
+    padding: 1.15rem 1.3rem;
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    border-radius: 1rem;
+    background: #fff;
+    box-shadow: 0 8px 26px rgba(15, 23, 42, 0.045);
+}
+
+.profile-article-heading,
+.profile-article-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.profile-article-heading h3 {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.profile-article-title {
+    color: var(--cc-slate);
+    text-decoration: none;
+}
+
+.profile-article-title:hover {
+    color: var(--cc-indigo);
+}
+
+.profile-article-excerpt {
+    margin: 0.7rem 0 1rem;
+    color: #64748b;
+    font-size: 0.9rem;
+    line-height: 1.65;
 }
 
 .profile-empty-state {
@@ -1257,4 +1322,158 @@ a:hover {
     .application-card {
         position: static;
     }
+}
+
+.article-reading {
+    max-width: 800px;
+}
+
+.article-body {
+    color: #334155;
+    font-size: 1.08rem;
+    line-height: 1.85;
+    overflow-wrap: anywhere;
+}
+
+.article-body p + p {
+    margin-top: 1.25rem;
+}
+
+/* CareerConnect visual polish: ink, paper and a quiet campus green */
+:root {
+    --bs-primary: #276455;
+    --bs-primary-rgb: 39, 100, 85;
+    --bs-link-color: #276455;
+    --bs-link-hover-color: #1d4d42;
+    --bs-body-color: #202923;
+    --bs-body-bg: #f7f8f5;
+    --bs-border-color: #e2e7e1;
+    --cc-indigo: #276455;
+    --cc-indigo-dark: #1d4d42;
+    --cc-slate: #202923;
+    --cc-muted: #66736b;
+    --cc-line: #e2e7e1;
+    --cc-canvas: #f7f8f5;
+}
+
+.site-navbar {
+    min-height: 68px;
+    background: rgba(255, 255, 255, 0.97);
+    border-bottom-color: var(--cc-line);
+    backdrop-filter: none;
+}
+
+.brand-icon {
+    border-radius: 0.55rem;
+}
+
+.eyebrow {
+    margin-bottom: 0.5rem;
+    color: var(--cc-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+}
+
+.auth-section,
+.feed-shell,
+.composer-shell,
+.profile-shell,
+.recruitment-shell {
+    background: var(--cc-canvas);
+}
+
+.auth-card,
+.post-card,
+.sidebar-card,
+.composer-card,
+.empty-feed,
+.profile-card,
+.profile-post-card,
+.profile-edit-card,
+.profile-empty-state,
+.profile-article-card,
+.job-card,
+.job-detail-card,
+.application-card,
+.application-form-card,
+.job-empty-state,
+.card {
+    border-color: var(--cc-line) !important;
+    box-shadow: 0 2px 8px rgba(32, 41, 35, 0.035) !important;
+}
+
+.post-card:hover,
+.job-card:hover {
+    transform: none;
+    border-color: #cbd6ce;
+    box-shadow: 0 4px 12px rgba(32, 41, 35, 0.06) !important;
+}
+
+.btn {
+    --bs-btn-border-radius: 0.55rem;
+}
+
+.btn:hover {
+    transform: none;
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: #6e9a8d;
+    box-shadow: 0 0 0 3px rgba(39, 100, 85, 0.12);
+}
+
+.user-avatar,
+.job-company-mark,
+.profile-avatar-placeholder {
+    border-color: #dce7df;
+    background: #edf3ee;
+    color: var(--cc-indigo-dark);
+}
+
+.application-state {
+    border-color: #dce7df;
+    background: #edf3ee;
+    color: #1d4d42;
+}
+
+.application-state span {
+    color: #526c60;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+.recruitment-shell .bg-primary-subtle {
+    background-color: #edf3ee !important;
+    color: var(--cc-indigo-dark) !important;
+}
+
+/* Keep page titles clear and confident without heavy weight */
+.auth-heading h1,
+.feed-heading h1,
+.composer-heading h1,
+.profile-identity h1,
+.profile-edit-heading h1,
+.recruitment-heading h1,
+.application-form-heading h1,
+.job-detail-header h1 {
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+/* Keep profile article actions together at the right edge */
+.profile-article-footer {
+    justify-content: flex-start;
+}
+
+.profile-article-footer > span:first-child {
+    margin-right: auto;
 }

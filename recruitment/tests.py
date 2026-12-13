@@ -5,7 +5,14 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Company, Job, JobApplication, Resume
+from .models import (
+    ApplicationStatusHistory,
+    Company,
+    CompanyMembership,
+    Job,
+    JobApplication,
+    Resume,
+)
 
 
 @override_settings(ALLOWED_HOSTS=["localhost"])
@@ -18,6 +25,10 @@ class RecruitmentTests(TestCase):
         )
         self.other_user = user_model.objects.create_user(
             email="other@example.test",
+            password="test-password",
+        )
+        self.employer = user_model.objects.create_user(
+            email="employer@example.test",
             password="test-password",
         )
         self.company = Company.objects.create(
@@ -39,6 +50,113 @@ class RecruitmentTests(TestCase):
             is_default=True,
         )
         self.client.force_login(self.applicant)
+
+    def test_company_creation_creates_active_owner_membership(self):
+        form_response = self.client.get(
+            reverse("recruitment:company_create"),
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(form_response.status_code, 200)
+
+        response = self.client.post(
+            reverse("recruitment:company_create"),
+            {"name": "Example Company"},
+            HTTP_HOST="localhost",
+        )
+
+        company = Company.objects.get(slug="example-company-2")
+        membership = CompanyMembership.objects.get(company=company)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(membership.user, self.applicant)
+        self.assertEqual(membership.role, CompanyMembership.Role.OWNER)
+        self.assertEqual(membership.status, CompanyMembership.Status.ACTIVE)
+
+    def test_employer_job_list_requires_active_company_membership(self):
+        CompanyMembership.objects.create(
+            company=self.company,
+            user=self.employer,
+            role=CompanyMembership.Role.OWNER,
+        )
+        self.client.force_login(self.employer)
+
+        response = self.client.get(
+            reverse(
+                "recruitment:employer_job_list",
+                kwargs={"slug": self.company.slug},
+            ),
+            HTTP_HOST="localhost",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["jobs"][0].application_count, 0)
+
+        self.client.force_login(self.other_user)
+        denied_response = self.client.get(
+            reverse(
+                "recruitment:employer_job_list",
+                kwargs={"slug": self.company.slug},
+            ),
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(denied_response.status_code, 404)
+
+    def test_employer_status_update_records_history_and_rejects_invalid_changes(self):
+        application = JobApplication.objects.create(
+            job=self.job,
+            applicant=self.applicant,
+            resume=self.resume,
+        )
+        CompanyMembership.objects.create(
+            company=self.company,
+            user=self.employer,
+            role=CompanyMembership.Role.OWNER,
+        )
+        self.client.force_login(self.employer)
+        detail_url = reverse(
+            "recruitment:application_detail",
+            kwargs={"slug": self.company.slug, "pk": application.pk},
+        )
+
+        response = self.client.post(
+            detail_url,
+            {"status": JobApplication.Status.UNDER_REVIEW},
+            HTTP_HOST="localhost",
+        )
+        application.refresh_from_db()
+        history = ApplicationStatusHistory.objects.get(application=application)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(application.status, JobApplication.Status.UNDER_REVIEW)
+        self.assertEqual(history.previous_status, JobApplication.Status.SUBMITTED)
+        self.assertEqual(history.new_status, JobApplication.Status.UNDER_REVIEW)
+        self.assertEqual(history.changed_by, self.employer)
+
+        withdrawn_response = self.client.post(
+            detail_url,
+            {"status": JobApplication.Status.WITHDRAWN},
+            HTTP_HOST="localhost",
+        )
+        application.refresh_from_db()
+        self.assertEqual(withdrawn_response.status_code, 400)
+        self.assertEqual(application.status, JobApplication.Status.UNDER_REVIEW)
+        self.assertEqual(
+            ApplicationStatusHistory.objects.filter(application=application).count(),
+            1,
+        )
+
+        application.status = JobApplication.Status.ACCEPTED
+        application.save(update_fields=("status",))
+        terminal_response = self.client.post(
+            detail_url,
+            {"status": JobApplication.Status.REJECTED},
+            HTTP_HOST="localhost",
+        )
+        application.refresh_from_db()
+        self.assertEqual(terminal_response.status_code, 409)
+        self.assertEqual(application.status, JobApplication.Status.ACCEPTED)
+        self.assertEqual(
+            ApplicationStatusHistory.objects.filter(application=application).count(),
+            1,
+        )
 
     def test_is_expired_is_derived_from_deadline(self):
         self.assertFalse(self.job.is_expired)

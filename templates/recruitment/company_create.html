@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}Create a company | CareerConnect{% endblock %}
+
+{% block content %}
+<section class="recruitment-shell">
+    <div class="container">
+        <div class="application-form-card">
+            <header class="application-form-heading">
+                <span class="eyebrow">Employer setup</span>
+                <h1>Create your company</h1>
+                <p>Set up your employer space to manage roles and applications.</p>
+            </header>
+
+            {% if form.non_field_errors %}
+                <div class="alert alert-danger" role="alert">
+                    {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+                </div>
+            {% endif %}
+
+            <form method="post" novalidate>
+                {% csrf_token %}
+                <div class="mb-4">
+                    <label class="form-label" for="{{ form.name.id_for_label }}">Company name</label>
+                    {{ form.name }}
+                    {% for error in form.name.errors %}
+                        <div class="invalid-feedback d-block">{{ error }}</div>
+                    {% endfor %}
+                    <div class="form-text">Your company URL will be generated from this name.</div>
+                </div>
+                <div class="d-flex justify-content-end">
+                    <button class="btn btn-primary" type="submit">Create company</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</section>
+{% endblock %}

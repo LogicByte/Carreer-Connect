@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}{{ company.name }} jobs | CareerConnect{% endblock %}
+
+{% block content %}
+<section class="recruitment-shell">
+    <div class="container">
+        <header class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
+            <div>
+                <span class="eyebrow">Employer dashboard</span>
+                <h1 class="h2 mb-1">{{ company.name }}</h1>
+                <p class="text-secondary mb-0">Manage your published and draft roles.</p>
+            </div>
+            <a class="btn btn-primary" href="{% url 'recruitment:company_create' %}">Add another company</a>
+        </header>
+
+        <div class="job-detail-card p-0 overflow-hidden">
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col" class="ps-4">Role</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Deadline</th>
+                            <th scope="col">Applications</th>
+                            <th scope="col">Candidates</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for job in jobs %}
+                            <tr>
+                                <th scope="row" class="ps-4">
+                                    <a class="job-title-link" href="{% url 'recruitment:job_detail' job.pk %}">
+                                        {{ job.title }}
+                                    </a>
+                                </th>
+                                <td>
+                                    {% if job.is_expired %}
+                                        <span class="badge rounded-pill text-bg-secondary">Expired</span>
+                                    {% elif job.status == "OPEN" %}
+                                        <span class="badge rounded-pill text-bg-success">Open</span>
+                                    {% elif job.status == "CLOSED" %}
+                                        <span class="badge rounded-pill text-bg-secondary">Closed</span>
+                                    {% elif job.status == "DRAFT" %}
+                                        <span class="badge rounded-pill text-bg-warning">Draft</span>
+                                    {% else %}
+                                        <span class="badge rounded-pill text-bg-dark">{{ job.get_status_display }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ job.deadline|date:"M j, Y" }}</td>
+                                <td>
+                                    {% if job.application_count %}
+                                        {{ job.application_count }}
+                                    {% else %}
+                                        <span class="text-secondary">0</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="d-flex flex-column gap-1">
+                                        {% for application in job.applications.all %}
+                                            <a href="{% url 'recruitment:application_detail' company.slug application.pk %}">
+                                                {{ application.applicant.profile.display_name|default:application.applicant.email }}
+                                            </a>
+                                        {% empty %}
+                                            <span class="text-secondary">—</span>
+                                        {% endfor %}
+                                    </div>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center text-secondary py-5">
+                                    No roles yet. Your company's jobs will appear here.
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
