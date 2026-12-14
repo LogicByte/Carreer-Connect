@@ -1,0 +1,40 @@
+databases:
+  - name: careerconnect-db
+    databaseName: careerconnect
+    user: careerconnect
+    plan: free
+
+services:
+  - type: web
+    name: careerconnect-web
+    runtime: python
+    plan: free
+    buildCommand: bash ./build.sh
+    startCommand: gunicorn config.wsgi:application
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.10
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: DB_NAME
+        fromDatabase:
+          name: careerconnect-db
+          property: database
+      - key: DB_USER
+        fromDatabase:
+          name: careerconnect-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: careerconnect-db
+          property: password
+      - key: DB_HOST
+        fromDatabase:
+          name: careerconnect-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: careerconnect-db
+          property: port
