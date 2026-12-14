@@ -1,3 +1,44 @@
 .env
 Needed_Documents/
 guide.md
+# ── Secrets & local configuration ─────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+local_settings.py
+
+# ── Python ────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# ── Django runtime data ───────────────────────────────────────
+# media/ holds user uploads (avatars, post images, resumes) and the
+# demo files that seed_demo.py regenerates. Never commit either.
+media/
+staticfiles/
+db.sqlite3
+*.sqlite3
+*.log
+
+# ── Tests & tooling ───────────────────────────────────────────
+.coverage
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ── Editors & OS ──────────────────────────────────────────────
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ── Project-specific (kept from the original file) ────────────
+Needed_Documents/
+guide.md
