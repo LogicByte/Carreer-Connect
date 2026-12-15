@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}Companies | CareerConnect{% endblock %}
+
+{% block content %}
+<section class="recruitment-shell">
+    <div class="container">
+        <header class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
+            <div>
+                <span class="eyebrow">Employer workspace</span>
+                <h1 class="h2 mb-1">Your companies</h1>
+                <p class="text-secondary mb-0">Create a company or request to join an existing team.</p>
+            </div>
+            <a class="btn btn-primary" href="{% url 'recruitment:company_create' %}">Create a company</a>
+        </header>
+
+        {% if my_companies %}
+            <section class="job-detail-card mb-4">
+                <span class="eyebrow">Your memberships</span>
+                <div class="row g-3 mt-1">
+                    {% for membership in my_companies %}
+                        <div class="col-md-6 col-xl-4">
+                            <article class="application-card h-100">
+                                <span class="eyebrow">{{ membership.get_role_display }}</span>
+                                <h2 class="h5">{{ membership.company.name }}</h2>
+                                <a class="btn btn-outline-primary w-100" href="{% url 'recruitment:employer_job_list' membership.company.slug %}">Open company dashboard</a>
+                            </article>
+                        </div>
+                    {% endfor %}
+                </div>
+            </section>
+        {% endif %}
+
+        <section class="job-detail-card">
+            <span class="eyebrow">Company directory</span>
+            <h2 class="h5 mb-3">Find a company</h2>
+            <div class="list-group list-group-flush">
+                {% for row in company_rows %}
+                    <div class="list-group-item px-0 d-flex flex-wrap align-items-center gap-3">
+                        <div class="me-auto">
+                            <strong>{{ row.company.name }}</strong>
+                            {% if row.membership %}
+                                <div class="small text-secondary">
+                                    Membership: {{ row.membership.get_status_display }}
+                                    {% if row.membership.status == "ACTIVE" %} · {{ row.membership.get_role_display }}{% endif %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        {% if row.membership.status == "ACTIVE" %}
+                            <a class="btn btn-sm btn-outline-primary" href="{% url 'recruitment:employer_job_list' row.company.slug %}">Dashboard</a>
+                        {% elif row.membership.status == "PENDING" %}
+                            <span class="badge text-bg-warning">Request pending</span>
+                        {% else %}
+                            <form method="post" action="{% url 'recruitment:company_membership_request' row.company.slug %}">
+                                {% csrf_token %}
+                                <button class="btn btn-sm btn-outline-primary" type="submit">
+                                    {% if row.membership %}Request to rejoin{% else %}Request to join{% endif %}
+                                </button>
+                            </form>
+                        {% endif %}
+                    </div>
+                {% empty %}
+                    <p class="text-secondary mb-0">No active companies are available yet. You can create one above.</p>
+                {% endfor %}
+            </div>
+        </section>
+    </div>
+</section>
+{% endblock %}

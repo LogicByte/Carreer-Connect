@@ -1,10 +1,12 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Your feed | CareerConnect{% endblock %}
 
 {% block content %}
 <section class="feed-shell">
     <div class="container">
+        <p class="visually-hidden" data-like-status role="status" aria-live="polite"></p>
         <div class="row g-4">
             <main class="col-lg-8">
                 <header class="feed-heading">
@@ -53,10 +55,14 @@
                         {% endif %}
 
                         <div class="post-actions">
-                            <form method="post" action="{% url 'networking:like' post.pk %}">
+                            <form method="post" action="{% url 'networking:like' post.pk %}" data-like-form>
                                 {% csrf_token %}
-                                <button class="post-action-button" type="submit" aria-label="Like post, {{ post.like_count }} likes">
-                                    <span aria-hidden="true">+</span> Like <span class="action-count">{{ post.like_count }}</span>
+                                <button class="post-action-button{% if post.liked_by_user %} is-liked{% endif %}" type="submit"
+                                        aria-label="{% if post.liked_by_user %}Unlike{% else %}Like{% endif %} post, {{ post.like_count }} like{{ post.like_count|pluralize }}"
+                                        aria-pressed="{{ post.liked_by_user|yesno:'true,false' }}" data-like-button>
+                                    <span aria-hidden="true" data-like-icon>{% if post.liked_by_user %}✓{% else %}+{% endif %}</span>
+                                    <span data-like-label>{% if post.liked_by_user %}Unlike{% else %}Like{% endif %}</span>
+                                    <span class="action-count" data-like-count>{{ post.like_count }}</span>
                                 </button>
                             </form>
                             <a class="post-action-button" href="#comments-{{ post.pk }}">
@@ -148,4 +154,8 @@
         </div>
     </div>
 </section>
+{% endblock %}
+
+{% block extra_js %}
+    <script src="{% static 'js/networking-feed.js' %}" defer></script>
 {% endblock %}

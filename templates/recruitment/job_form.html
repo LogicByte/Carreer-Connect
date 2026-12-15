@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+{% block title %}{{ page_title }} | CareerConnect{% endblock %}
+
+{% block content %}
+<section class="recruitment-shell">
+    <div class="container">
+        <a class="recruitment-back-link" href="{% url 'recruitment:employer_job_list' company.slug %}">&larr; {{ company.name }} dashboard</a>
+        <div class="application-form-card mt-3">
+            <header class="application-form-heading">
+                <span class="eyebrow">{{ company.name }}</span>
+                <h1>{{ page_title }}</h1>
+                <p>Company Owners and Recruiters can manage this listing. Closing a job keeps its application history.</p>
+            </header>
+
+            {% if form.non_field_errors %}
+                <div class="alert alert-danger" role="alert">
+                    {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
+                </div>
+            {% endif %}
+
+            <form method="post" novalidate>
+                {% csrf_token %}
+                {% for field in form %}
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                        {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                    </div>
+                {% endfor %}
+                <div class="d-flex justify-content-end gap-2">
+                    <a class="btn btn-outline-secondary" href="{% url 'recruitment:employer_job_list' company.slug %}">Cancel</a>
+                    <button class="btn btn-primary" type="submit">{% if job %}Save changes{% else %}Create job{% endif %}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</section>
+{% endblock %}

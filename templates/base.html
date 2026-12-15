@@ -27,12 +27,12 @@
                     <li class="nav-item"><a class="nav-link" href="{% url 'networking:feed' %}">Explore</a></li>
                     <li class="nav-item"><a class="nav-link" href="{% url 'recruitment:job_list' %}">Jobs</a></li>
                     <li class="nav-item"><a class="nav-link" href="{% url 'articles:article_list' %}">Articles</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{% url 'recruitment:company_directory' %}">For employers</a></li>
                 </ul>
                 <div class="d-flex flex-column flex-lg-row gap-2 align-items-stretch align-items-lg-center">
                     {% if user.is_authenticated %}
                         <span class="nav-user-label">Hi, {{ user.first_name|default:user.email }}</span>
                         <a class="btn btn-light" href="{% url 'accounts:profile' username=user.email %}">Profile</a>
-                        <a class="btn btn-outline-secondary" href="{% url 'networking:feed' %}">Go to dashboard</a>
                         <form class="logout-form" method="post" action="{% url 'accounts:logout' %}">
                             {% csrf_token %}
                             <button class="logout-link" type="submit">Logout</button>

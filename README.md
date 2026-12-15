@@ -46,12 +46,15 @@ CareerConnect brings a social feed, long-form articles, and a job board together
 
 - Browse open jobs and apply with a saved resume and optional cover letter.
 - Create a company and become its owner.
-- Active company members can review applications and update their status.
+- Request to join a company; its owner approves the request and assigns a role.
+- Owners manage company memberships. Active Owners and Recruiters manage that company's jobs and applications.
+- Create, edit, draft, publish, and close jobs from the employer dashboard. Closing a job preserves its application history.
+- Company dashboards and job actions are scoped to active membership in that company.
 - Application status changes are recorded in a history.
 
 ### Current limitations
 
-Job creation and editing, resume uploads, and company membership management are not available in the UI. Demo data for these features can be created with `seed_demo.py` or through the Django shell. Company roles currently do not have different permissions. Password reset, login rate limiting, and private resume downloads are also not implemented.
+Resume uploads and private resume downloads are not available in the UI. Demo data for job listings, company memberships, and applications can be created with `seed_demo.py` or through the Django shell. Password reset and login rate limiting are also not implemented.
 
 ## Technology
 
@@ -139,19 +142,19 @@ All seeded accounts use the password `CareerConnectDemo123!`. These accounts are
 
 | Email                                   | Demo role                             |
 | --------------------------------------- | ------------------------------------- |
-| `maya.student@careerconnect.test`     | Candidate; owner of Northstar Labs    |
-| `liam.student@careerconnect.test`     | Candidate                             |
-| `aisha.student@careerconnect.test`    | Candidate; admin at PixelForge Studio |
+| `maya.student@careerconnect.test`     | Candidate; owner of Northstar Labs; pending Cedar request |
+| `liam.student@careerconnect.test`     | Candidate; pending Northstar Labs request |
+| `aisha.student@careerconnect.test`    | Candidate; recruiter at PixelForge Studio |
 | `noah.student@careerconnect.test`     | Candidate; owner of BluePeak Systems  |
 | `priya.student@careerconnect.test`    | Candidate; owner of Cedar Analytics   |
-| `omar.student@careerconnect.test`     | Candidate                             |
+| `omar.student@careerconnect.test`     | Candidate; pending PixelForge request |
 | `olivia.recruiter@careerconnect.test` | Recruiter at Northstar Labs           |
 | `ethan.employer@careerconnect.test`   | Owner of PixelForge Studio            |
 | `ivy.suspended@careerconnect.test`    | Suspended account; login is refused   |
 | `deactivated.user@careerconnect.test` | Deactivated account; login is refused |
 | `admin@careerconnect.test`            | Django administrator at `/admin/`   |
 
-The seed data includes jobs in different states, companies with different access states, and applications across the status workflow.
+The seed data includes open, draft, closed, expired, and removed jobs; active, pending, and revoked company memberships; and applications across the status workflow. Liam has a pending Northstar Labs request, Omar has a pending PixelForge Studio request, and Maya has a pending Cedar Analytics request.
 
 ## Project structure
 
@@ -184,9 +187,15 @@ Uploaded files and generated demo files are stored in `media/`, which should sta
 | `/articles/create/`                         | Create an article           | Signed in             |
 | `/jobs/`, `/jobs/<id>/`                   | Browse jobs and job details | Public                |
 | `/jobs/<id>/apply/`                         | Apply for a job             | Signed in             |
+| `/jobs/companies/`                          | View companies and request membership | Signed in |
+| `/jobs/companies/<slug>/request/`            | Request to join a company   | Signed in             |
 | `/jobs/c/create/`                           | Create a company            | Signed in             |
-| `/jobs/c/<slug>/jobs/`                      | Employer job dashboard      | Active company member |
-| `/jobs/c/<slug>/applications/<id>/`         | Review an application       | Active company member |
+| `/jobs/c/<slug>/jobs/`                      | Company job and application dashboard | Active Owner or Recruiter |
+| `/jobs/c/<slug>/jobs/create/`               | Create a company job        | Active Owner or Recruiter |
+| `/jobs/c/<slug>/jobs/<id>/edit/`            | Edit a company job          | Active Owner or Recruiter |
+| `/jobs/c/<slug>/jobs/<id>/close/`            | Close a company job         | Active Owner or Recruiter |
+| `/jobs/c/<slug>/members/<id>/`              | Approve requests and manage members | Company Owner |
+| `/jobs/c/<slug>/applications/<id>/`         | Review an application       | Active Owner or Recruiter |
 | `/admin/`                                   | Django administration       | Staff                 |
 
 ## Engineering notes
@@ -196,12 +205,16 @@ Uploaded files and generated demo files are stored in `media/`, which should sta
 - A resume referenced by an application cannot be deleted while the application uses it.
 - Job expiry is computed from its deadline when requested.
 - Employer queries are scoped to companies where the current user has an active membership.
+- The company creator becomes the initial Owner. Membership requests remain pending until an Owner approves them.
+- Owners can manage company membership; active Owners and Recruiters can manage company jobs and applications.
+- Company jobs are closed rather than hard-deleted so application records and status history remain available.
 
 ## Tests
 
-Run the test suite with:
+Collect the manifest-based static files once, then run the test suite:
 
 ```bash
+python manage.py collectstatic --noinput
 python manage.py test
 ```
 
@@ -221,9 +234,7 @@ Never use the demo seed script or demo credentials in a shared or production env
 
 ## Roadmap
 
-- Job posting and editing for company members
 - Resume upload and management
-- Different permissions for Owner, Admin, and Recruiter roles
 - Password reset and password change
 - Login rate limiting
 - Private, access-checked resume downloads

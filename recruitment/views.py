@@ -3,14 +3,18 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Count
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.text import slugify
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from .forms import (
     ApplicationForm,
     ApplicationStatusForm,
     CompanyCreationForm,
+    CompanyMembershipRoleForm,
+    JobForm,
 )
 from .models import (
     ApplicationStatusHistory,
@@ -39,6 +43,23 @@ APPLICATION_STATUS_TRANSITIONS = {
         JobApplication.Status.REJECTED,
     ),
 }
+
+COMPANY_JOB_MANAGER_ROLES = (
+    CompanyMembership.Role.OWNER,
+    CompanyMembership.Role.RECRUITER,
+)
+
+
+def _company_for_member(request, slug, roles):
+    return get_object_or_404(
+        Company.objects.filter(
+            slug=slug,
+            status=Company.Status.ACTIVE,
+            memberships__user=request.user,
+            memberships__status=CompanyMembership.Status.ACTIVE,
+            memberships__role__in=roles,
+        ).distinct()
+    )
 
 
 def job_list_view(request):
@@ -205,13 +226,224 @@ def company_create_view(request):
 
 
 @login_required
-def employer_job_list_view(request, slug):
+def company_directory_view(request):
+    companies = Company.objects.filter(
+        status=Company.Status.ACTIVE
+    ).prefetch_related("memberships")
+    memberships = {
+        membership.company_id: membership
+        for membership in CompanyMembership.objects.filter(
+            user=request.user
+        ).select_related("company")
+    }
+    company_rows = [
+        {"company": company, "membership": memberships.get(company.pk)}
+        for company in companies
+    ]
+    my_companies = [
+        membership
+        for membership in memberships.values()
+        if membership.status == CompanyMembership.Status.ACTIVE
+        and membership.company.status == Company.Status.ACTIVE
+    ]
+    return render(
+        request,
+        "recruitment/company_directory.html",
+        {"company_rows": company_rows, "my_companies": my_companies},
+    )
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def company_membership_request_view(request, slug):
     company = get_object_or_404(
-        Company.objects.filter(
-            slug=slug,
-            memberships__user=request.user,
-            memberships__status=CompanyMembership.Status.ACTIVE,
-        ).distinct()
+        Company,
+        slug=slug,
+        status=Company.Status.ACTIVE,
+    )
+    membership, created = CompanyMembership.objects.get_or_create(
+        company=company,
+        user=request.user,
+        defaults={
+            "role": CompanyMembership.Role.RECRUITER,
+            "status": CompanyMembership.Status.PENDING,
+        },
+    )
+    if created:
+        messages.success(
+            request,
+            f"Your request to join {company.name} was sent to its owner.",
+        )
+    elif membership.status == CompanyMembership.Status.REVOKED:
+        membership.role = CompanyMembership.Role.RECRUITER
+        membership.status = CompanyMembership.Status.PENDING
+        membership.save(update_fields=("role", "status"))
+        messages.success(
+            request,
+            f"Your request to rejoin {company.name} was sent to its owner.",
+        )
+    elif membership.status == CompanyMembership.Status.ACTIVE:
+        messages.info(request, f"You are already a member of {company.name}.")
+    else:
+        messages.info(request, "Your membership request is already pending.")
+    return redirect("recruitment:company_directory")
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def company_membership_action_view(request, slug, membership_id):
+    company = (
+        Company.objects.select_for_update()
+        .filter(slug=slug, status=Company.Status.ACTIVE)
+        .first()
+    )
+    if company is None:
+        raise Http404
+    owner_membership = (
+        CompanyMembership.objects.select_for_update()
+        .filter(
+            company=company,
+            user=request.user,
+            status=CompanyMembership.Status.ACTIVE,
+            role=CompanyMembership.Role.OWNER,
+        )
+        .first()
+    )
+    if owner_membership is None:
+        raise Http404
+    membership = get_object_or_404(
+        CompanyMembership.objects.select_for_update(),
+        pk=membership_id,
+        company=company,
+    )
+    action = request.POST.get("action")
+    role_form = CompanyMembershipRoleForm(request.POST)
+
+    if action == "approve" and membership.status == CompanyMembership.Status.PENDING:
+        if role_form.is_valid():
+            membership.role = role_form.cleaned_data["role"]
+            membership.status = CompanyMembership.Status.ACTIVE
+            membership.save(update_fields=("role", "status"))
+            messages.success(
+                request,
+                f"{membership.user.email} is now a member of {company.name}.",
+            )
+        else:
+            messages.error(request, "Choose a valid company role.")
+    elif action == "reject" and membership.status == CompanyMembership.Status.PENDING:
+        membership.status = CompanyMembership.Status.REVOKED
+        membership.save(update_fields=("status",))
+        messages.success(request, "The membership request was declined.")
+    elif action in ("change_role", "revoke") and membership.status == CompanyMembership.Status.ACTIVE:
+        if action == "change_role":
+            if not role_form.is_valid():
+                messages.error(request, "Choose a valid company role.")
+                return redirect("recruitment:employer_job_list", slug=company.slug)
+            new_role = role_form.cleaned_data["role"]
+            if (
+                membership.role == CompanyMembership.Role.OWNER
+                and new_role != CompanyMembership.Role.OWNER
+                and company.memberships.filter(
+                    role=CompanyMembership.Role.OWNER,
+                    status=CompanyMembership.Status.ACTIVE,
+                ).count() <= 1
+            ):
+                messages.error(request, "A company must retain at least one active owner.")
+            else:
+                membership.role = new_role
+                membership.save(update_fields=("role",))
+                messages.success(request, "Company role updated.")
+        else:
+            if (
+                membership.role == CompanyMembership.Role.OWNER
+                and company.memberships.filter(
+                    role=CompanyMembership.Role.OWNER,
+                    status=CompanyMembership.Status.ACTIVE,
+                ).count() <= 1
+            ):
+                messages.error(request, "You cannot remove the last active owner.")
+            else:
+                membership.status = CompanyMembership.Status.REVOKED
+                membership.save(update_fields=("status",))
+                messages.success(request, "Company membership revoked.")
+    else:
+        messages.error(request, "That membership action is no longer available.")
+
+    return redirect("recruitment:employer_job_list", slug=company.slug)
+
+
+@login_required
+def job_create_view(request, slug):
+    company = _company_for_member(request, slug, COMPANY_JOB_MANAGER_ROLES)
+    form = JobForm(
+        request.POST if request.method == "POST" else None,
+        initial={"status": Job.Status.OPEN},
+    )
+    if request.method == "POST" and form.is_valid():
+        job = form.save(commit=False)
+        job.company = company
+        job.save()
+        messages.success(request, "Job listing created.")
+        return redirect("recruitment:employer_job_list", slug=company.slug)
+    return render(
+        request,
+        "recruitment/job_form.html",
+        {"company": company, "form": form, "page_title": "Create a job"},
+    )
+
+
+@login_required
+def job_edit_view(request, slug, job_id):
+    company = _company_for_member(request, slug, COMPANY_JOB_MANAGER_ROLES)
+    job = get_object_or_404(
+        Job.objects.filter(company=company).exclude(status=Job.Status.REMOVED),
+        pk=job_id,
+    )
+    form = JobForm(
+        request.POST if request.method == "POST" else None,
+        instance=job,
+    )
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Job listing updated.")
+        return redirect("recruitment:employer_job_list", slug=company.slug)
+    return render(
+        request,
+        "recruitment/job_form.html",
+        {
+            "company": company,
+            "form": form,
+            "job": job,
+            "page_title": "Edit job",
+        },
+    )
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def job_close_view(request, slug, job_id):
+    company = _company_for_member(request, slug, COMPANY_JOB_MANAGER_ROLES)
+    job = get_object_or_404(
+        Job.objects.select_for_update().filter(company=company),
+        pk=job_id,
+    )
+    if job.status != Job.Status.REMOVED:
+        job.status = Job.Status.CLOSED
+        job.save(update_fields=("status",))
+        messages.success(request, "Job listing closed.")
+    return redirect("recruitment:employer_job_list", slug=company.slug)
+
+
+@login_required
+def employer_job_list_view(request, slug):
+    company = _company_for_member(request, slug, COMPANY_JOB_MANAGER_ROLES)
+    membership = CompanyMembership.objects.get(
+        company=company,
+        user=request.user,
+        status=CompanyMembership.Status.ACTIVE,
     )
     jobs = (
         Job.objects.filter(company=company)
@@ -222,19 +454,29 @@ def employer_job_list_view(request, slug):
     return render(
         request,
         "recruitment/employer_job_list.html",
-        {"company": company, "jobs": jobs},
+        {
+            "company": company,
+            "jobs": jobs,
+            "membership": membership,
+            "can_manage_members": membership.role == CompanyMembership.Role.OWNER,
+            "pending_memberships": (
+                company.memberships.filter(status=CompanyMembership.Status.PENDING)
+                .select_related("user")
+                .order_by("user__email")
+                if membership.role == CompanyMembership.Role.OWNER
+                else ()
+            ),
+            "active_memberships": company.memberships.filter(
+                status=CompanyMembership.Status.ACTIVE
+            ).select_related("user").order_by("role", "user__email"),
+            "membership_role_choices": CompanyMembership.Role.choices,
+        },
     )
 
 
 @login_required
 def application_detail_view(request, slug, pk):
-    company = get_object_or_404(
-        Company.objects.filter(
-            slug=slug,
-            memberships__user=request.user,
-            memberships__status=CompanyMembership.Status.ACTIVE,
-        ).distinct()
-    )
+    company = _company_for_member(request, slug, COMPANY_JOB_MANAGER_ROLES)
     application_queryset = (
         JobApplication.objects.select_related(
             "applicant__profile",

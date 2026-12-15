@@ -476,6 +476,16 @@ a:hover {
     color: var(--cc-indigo);
 }
 
+.post-action-button.is-liked {
+    background: rgba(var(--bs-primary-rgb), 0.1);
+    color: var(--cc-indigo);
+}
+
+.post-action-button:disabled {
+    cursor: wait;
+    opacity: 0.7;
+}
+
 .action-count {
     color: #94a3b8;
     font-weight: 500;
@@ -1476,4 +1486,45 @@ a:hover {
 
 .profile-article-footer > span:first-child {
     margin-right: auto;
+}
+.company-access-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+}
+
+.company-access-person {
+    flex: 1 1 18rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.company-access-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-left: auto;
+}
+
+.company-access-action-form {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.company-access-role {
+    flex: 0 0 9rem;
+    width: 9rem;
+}
+
+@media (max-width: 575.98px) {
+    .company-access-actions {
+        width: 100%;
+        justify-content: flex-start;
+        margin-left: 0;
+    }
 }

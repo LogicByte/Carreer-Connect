@@ -100,6 +100,254 @@ class RecruitmentTests(TestCase):
         )
         self.assertEqual(denied_response.status_code, 404)
 
+    def test_company_directory_request_and_owner_approval_flow(self):
+        CompanyMembership.objects.create(
+            company=self.company,
+            user=self.employer,
+            role=CompanyMembership.Role.OWNER,
+        )
+        directory_response = self.client.get(
+            reverse("recruitment:company_directory"),
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(directory_response.status_code, 200)
+        self.assertContains(directory_response, "Request to join")
+
+        request_response = self.client.post(
+            reverse(
+                "recruitment:company_membership_request",
+                kwargs={"slug": self.company.slug},
+            ),
+            HTTP_HOST="localhost",
+        )
+        membership = CompanyMembership.objects.get(
+            company=self.company,
+            user=self.applicant,
+        )
+        self.assertEqual(request_response.status_code, 302)
+        self.assertEqual(membership.status, CompanyMembership.Status.PENDING)
+        self.assertEqual(
+            self.client.get(
+                reverse(
+                    "recruitment:employer_job_list",
+                    kwargs={"slug": self.company.slug},
+                ),
+                HTTP_HOST="localhost",
+            ).status_code,
+            404,
+        )
+
+        self.client.force_login(self.employer)
+        owner_dashboard = self.client.get(
+            reverse(
+                "recruitment:employer_job_list",
+                kwargs={"slug": self.company.slug},
+            ),
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(owner_dashboard.status_code, 200)
+        self.assertContains(owner_dashboard, "Post a job")
+        self.assertContains(owner_dashboard, "Membership requests")
+        self.assertContains(owner_dashboard, self.applicant.email)
+        self.assertContains(owner_dashboard, "Edit")
+        self.assertContains(owner_dashboard, "Close")
+        approve_response = self.client.post(
+            reverse(
+                "recruitment:company_membership_action",
+                kwargs={"slug": self.company.slug, "membership_id": membership.pk},
+            ),
+            {"action": "approve", "role": CompanyMembership.Role.RECRUITER},
+            HTTP_HOST="localhost",
+        )
+        membership.refresh_from_db()
+        self.assertEqual(approve_response.status_code, 302)
+        self.assertEqual(membership.status, CompanyMembership.Status.ACTIVE)
+        self.assertEqual(membership.role, CompanyMembership.Role.RECRUITER)
+
+        self.client.force_login(self.applicant)
+        self.assertEqual(
+            self.client.get(
+                reverse(
+                    "recruitment:employer_job_list",
+                    kwargs={"slug": self.company.slug},
+                ),
+                HTTP_HOST="localhost",
+            ).status_code,
+            200,
+        )
+
+    def test_only_owner_can_manage_members_and_last_owner_is_protected(self):
+        owner_membership = CompanyMembership.objects.create(
+            company=self.company,
+            user=self.employer,
+            role=CompanyMembership.Role.OWNER,
+        )
+        request_membership = CompanyMembership.objects.create(
+            company=self.company,
+            user=self.applicant,
+            role=CompanyMembership.Role.RECRUITER,
+            status=CompanyMembership.Status.PENDING,
+        )
+        action_url = reverse(
+            "recruitment:company_membership_action",
+            kwargs={
+                "slug": self.company.slug,
+                "membership_id": request_membership.pk,
+            },
+        )
+        denied = self.client.post(
+            action_url,
+            {"action": "approve", "role": CompanyMembership.Role.RECRUITER},
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(denied.status_code, 404)
+        request_membership.refresh_from_db()
+        self.assertEqual(request_membership.status, CompanyMembership.Status.PENDING)
+
+        self.client.force_login(self.employer)
+        owner_url = reverse(
+            "recruitment:company_membership_action",
+            kwargs={
+                "slug": self.company.slug,
+                "membership_id": owner_membership.pk,
+            },
+        )
+        self.client.post(
+            owner_url,
+            {"action": "change_role", "role": CompanyMembership.Role.RECRUITER},
+            HTTP_HOST="localhost",
+        )
+        owner_membership.refresh_from_db()
+        self.assertEqual(owner_membership.role, CompanyMembership.Role.OWNER)
+        self.client.post(
+            owner_url,
+            {"action": "revoke"},
+            HTTP_HOST="localhost",
+        )
+        owner_membership.refresh_from_db()
+        self.assertEqual(owner_membership.status, CompanyMembership.Status.ACTIVE)
+
+    def test_recruiter_can_manage_company_jobs_but_not_members(self):
+        CompanyMembership.objects.create(
+            company=self.company,
+            user=self.employer,
+            role=CompanyMembership.Role.RECRUITER,
+        )
+        self.client.force_login(self.employer)
+        dashboard_response = self.client.get(
+            reverse(
+                "recruitment:employer_job_list",
+                kwargs={"slug": self.company.slug},
+            ),
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(dashboard_response.status_code, 200)
+        self.assertContains(dashboard_response, "Post a job")
+        self.assertNotContains(dashboard_response, "Membership requests")
+        create_form_response = self.client.get(
+            reverse("recruitment:job_create", kwargs={"slug": self.company.slug}),
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(create_form_response.status_code, 200)
+        self.assertContains(create_form_response, "Create job")
+        deadline = (timezone.now() + timedelta(days=5)).strftime("%Y-%m-%dT%H:%M")
+        response = self.client.post(
+            reverse("recruitment:job_create", kwargs={"slug": self.company.slug}),
+            {
+                "title": "Recruiter-created role",
+                "description": "A role for this company.",
+                "location": "Remote",
+                "deadline": deadline,
+                "status": Job.Status.OPEN,
+            },
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            Job.objects.filter(
+                company=self.company,
+                title="Recruiter-created role",
+                status=Job.Status.OPEN,
+            ).exists()
+        )
+
+        pending = CompanyMembership.objects.create(
+            company=self.company,
+            user=self.other_user,
+            role=CompanyMembership.Role.RECRUITER,
+            status=CompanyMembership.Status.PENDING,
+        )
+        denied = self.client.post(
+            reverse(
+                "recruitment:company_membership_action",
+                kwargs={"slug": self.company.slug, "membership_id": pending.pk},
+            ),
+            {"action": "approve", "role": CompanyMembership.Role.RECRUITER},
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(denied.status_code, 404)
+        pending.refresh_from_db()
+        self.assertEqual(pending.status, CompanyMembership.Status.PENDING)
+
+    def test_job_edit_close_and_company_isolation(self):
+        CompanyMembership.objects.create(
+            company=self.company,
+            user=self.employer,
+            role=CompanyMembership.Role.OWNER,
+        )
+        self.client.force_login(self.employer)
+        application = JobApplication.objects.create(
+            job=self.job,
+            applicant=self.applicant,
+            resume=self.resume,
+        )
+        edit_url = reverse(
+            "recruitment:job_edit",
+            kwargs={"slug": self.company.slug, "job_id": self.job.pk},
+        )
+        deadline = (timezone.now() + timedelta(days=8)).strftime("%Y-%m-%dT%H:%M")
+        edit_response = self.client.post(
+            edit_url,
+            {
+                "title": "Updated Developer",
+                "description": "Updated description.",
+                "location": "Dhaka",
+                "deadline": deadline,
+                "status": Job.Status.OPEN,
+            },
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(edit_response.status_code, 302)
+        self.job.refresh_from_db()
+        self.assertEqual(self.job.title, "Updated Developer")
+
+        close_response = self.client.post(
+            reverse(
+                "recruitment:job_close",
+                kwargs={"slug": self.company.slug, "job_id": self.job.pk},
+            ),
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(close_response.status_code, 302)
+        self.job.refresh_from_db()
+        application.refresh_from_db()
+        self.assertEqual(self.job.status, Job.Status.CLOSED)
+        self.assertEqual(application.job_id, self.job.pk)
+
+        other_company = Company.objects.create(
+            name="Other Company",
+            slug="other-company",
+        )
+        self.client.force_login(self.applicant)
+        denied = self.client.get(
+            reverse(
+                "recruitment:job_edit",
+                kwargs={"slug": other_company.slug, "job_id": self.job.pk},
+            ),
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(denied.status_code, 404)
+
     def test_employer_status_update_records_history_and_rejects_invalid_changes(self):
         application = JobApplication.objects.create(
             job=self.job,

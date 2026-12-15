@@ -27,12 +27,12 @@ class Company(models.Model):
 class CompanyMembership(models.Model):
     class Role(models.TextChoices):
         OWNER = "OWNER", "Owner"
-        ADMIN = "ADMIN", "Admin"
         RECRUITER = "RECRUITER", "Recruiter"
 
     class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending approval"
         ACTIVE = "ACTIVE", "Active"
-        INACTIVE = "INACTIVE", "Inactive"
+        REVOKED = "REVOKED", "Revoked"
 
     company = models.ForeignKey(
         Company,

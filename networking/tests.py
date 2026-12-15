@@ -61,6 +61,29 @@ class NetworkingTests(TestCase):
         self.assertNotIn(other_private.pk, visible_ids)
         self.assertNotIn(removed.pk, visible_ids)
 
+    def test_navigation_links_are_distinct_for_signed_in_and_signed_out_users(self):
+        url = reverse("recruitment:job_list")
+
+        signed_in_response = self.client.get(url, HTTP_HOST="localhost")
+        self.assertContains(signed_in_response, 'href="/feed/">Explore</a>')
+        self.assertContains(signed_in_response, 'href="/jobs/">Jobs</a>')
+        self.assertContains(signed_in_response, 'href="/articles/">Articles</a>')
+        self.assertContains(
+            signed_in_response,
+            'href="/jobs/companies/">For employers</a>',
+        )
+        self.assertContains(signed_in_response, ">Profile</a>")
+        self.assertContains(signed_in_response, ">Logout</button>")
+        self.assertNotContains(signed_in_response, "Go to dashboard")
+
+        self.client.logout()
+        signed_out_response = self.client.get(url, HTTP_HOST="localhost")
+        self.assertContains(signed_out_response, ">Login</a>")
+        self.assertContains(signed_out_response, ">Register</a>")
+        self.assertNotContains(signed_out_response, ">Profile</a>")
+        self.assertNotContains(signed_out_response, ">Logout</button>")
+        self.assertNotContains(signed_out_response, "Go to dashboard")
+
     def test_feed_shows_own_posts_and_followed_public_posts_only(self):
         Follow.objects.create(follower=self.user, followed=self.followed)
         own_private = Post.objects.create(
@@ -158,6 +181,59 @@ class NetworkingTests(TestCase):
         self.assertFalse(
             Follow.objects.filter(follower=self.user, followed=self.followed).exists()
         )
+
+    def test_like_json_toggles_state_and_returns_updated_count(self):
+        post = Post.objects.create(author=self.followed, body="An update")
+        Like.objects.create(user=self.followed, post=post)
+        url = reverse("networking:like", args=[post.pk])
+
+        liked_response = self.client.post(
+            url,
+            HTTP_ACCEPT="application/json",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(liked_response.status_code, 200)
+        self.assertEqual(liked_response.json(), {"liked": True, "like_count": 2})
+
+        unliked_response = self.client.post(
+            url,
+            HTTP_ACCEPT="application/json",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(unliked_response.status_code, 200)
+        self.assertEqual(unliked_response.json(), {"liked": False, "like_count": 1})
+
+    def test_like_regular_form_redirects_and_anonymous_user_is_required_to_log_in(self):
+        post = Post.objects.create(author=self.followed, body="An update")
+        url = reverse("networking:like", args=[post.pk])
+
+        response = self.client.post(url, HTTP_HOST="localhost")
+        self.assertRedirects(
+            response,
+            reverse("networking:feed"),
+            fetch_redirect_response=False,
+        )
+
+        self.client.logout()
+        anonymous_response = self.client.post(
+            url,
+            HTTP_ACCEPT="application/json",
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(anonymous_response.status_code, 302)
+        self.assertIn(reverse("accounts:login"), anonymous_response.url)
+
+    def test_feed_renders_current_like_state_accessibly(self):
+        liked_post = Post.objects.create(author=self.user, body="Liked post")
+        Like.objects.create(user=self.user, post=liked_post)
+        Post.objects.create(author=self.user, body="Unliked post")
+
+        response = self.client.get(reverse("networking:feed"), HTTP_HOST="localhost")
+
+        self.assertContains(response, 'aria-label="Unlike post, 1 like"')
+        self.assertContains(response, 'aria-pressed="true" data-like-button')
+        self.assertContains(response, 'aria-label="Like post, 0 likes"')
+        self.assertContains(response, 'aria-pressed="false" data-like-button')
 
     def test_follow_and_like_database_constraints(self):
         with self.assertRaises(IntegrityError):
