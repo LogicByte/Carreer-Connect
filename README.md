@@ -7,7 +7,7 @@
 ![PostgreSQL 19](https://img.shields.io/badge/PostgreSQL-19-4169E1?logo=postgresql&logoColor=white)
 ![Bootstrap 5.3](https://img.shields.io/badge/Bootstrap-5.3-7952B3?logo=bootstrap&logoColor=white)
 
-CareerConnect brings a social feed, long-form articles, and a job board together. Members can share updates, follow other members, publish and bookmark articles, and apply for jobs with a saved resume. Company members can review applications and track status history.
+CareerConnect brings a social feed, long-form articles, and a job board together. The homepage automatically features published articles with at least three comments; visitors can search article titles, excerpts, body text, and tags, browse by category, and search open jobs by title, company, or location. Members can share updates, follow other members, publish, bookmark, and comment on articles, and apply for jobs with a saved resume. Company members can review applications and track status history.
 
 ## Screenshots
 
@@ -39,12 +39,13 @@ CareerConnect brings a social feed, long-form articles, and a job board together
 ### Articles
 
 - Create, edit, and save article drafts before publishing.
+- Search article titles, excerpts, body text, and tags; browse by category. Published articles with at least three comments are featured automatically.
 - Organize articles with categories and up to five tags.
-- Add cover images and bookmark published articles.
+- Add cover images, bookmark published articles, and comment on published articles.
 
 ### Recruitment
 
-- Browse open jobs and apply with a saved resume and optional cover letter.
+- Search open jobs by title, company, or location and apply with a saved resume and optional cover letter.
 - Create a company and become its owner.
 - Request to join a company; its owner approves the request and assigns a role.
 - Owners manage company memberships. Active Owners and Recruiters manage that company's jobs and applications.
@@ -179,13 +180,13 @@ Uploaded files and generated demo files are stored in `media/`, which should sta
 
 | Route                                         | Purpose                     | Access                |
 | --------------------------------------------- | --------------------------- | --------------------- |
-| `/`                                         | Redirect to the feed        | Public                |
+| `/`                                         | Featured articles and discovery        | Public                |
 | `/accounts/register/`, `/accounts/login/` | Register or sign in         | Public                |
 | `/accounts/profile/<email>/`                | View a member profile       | Public                |
 | `/feed/`                                    | View the networking feed    | Signed in             |
-| `/articles/`, `/articles/<slug>/`         | Browse and read articles    | Public                |
+| `/articles/`, `/articles/<slug>/`         | Search, browse, and read articles    | Public                |
 | `/articles/create/`                         | Create an article           | Signed in             |
-| `/jobs/`, `/jobs/<id>/`                   | Browse jobs and job details | Public                |
+| `/jobs/`, `/jobs/<id>/`                   | Search jobs and view job details | Public                |
 | `/jobs/<id>/apply/`                         | Apply for a job             | Signed in             |
 | `/jobs/companies/`                          | View companies and request membership | Signed in |
 | `/jobs/companies/<slug>/request/`            | Request to join a company   | Signed in             |

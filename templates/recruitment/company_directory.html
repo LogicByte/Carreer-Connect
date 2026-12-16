@@ -36,7 +36,7 @@
             <h2 class="h5 mb-3">Find a company</h2>
             <div class="list-group list-group-flush">
                 {% for row in company_rows %}
-                    <div class="list-group-item px-0 d-flex flex-wrap align-items-center gap-3">
+                    <div class="company-directory-row list-group-item px-0 d-flex flex-wrap align-items-center gap-3">
                         <div class="me-auto">
                             <strong>{{ row.company.name }}</strong>
                             {% if row.membership %}
@@ -47,13 +47,13 @@
                             {% endif %}
                         </div>
                         {% if row.membership.status == "ACTIVE" %}
-                            <a class="btn btn-sm btn-outline-primary" href="{% url 'recruitment:employer_job_list' row.company.slug %}">Dashboard</a>
+                            <a class="btn btn-outline-primary company-directory-action" href="{% url 'recruitment:employer_job_list' row.company.slug %}">Dashboard</a>
                         {% elif row.membership.status == "PENDING" %}
-                            <span class="badge text-bg-warning">Request pending</span>
+                            <span class="badge text-bg-warning company-directory-action company-directory-status">Request pending</span>
                         {% else %}
-                            <form method="post" action="{% url 'recruitment:company_membership_request' row.company.slug %}">
+                            <form class="company-directory-action-form" method="post" action="{% url 'recruitment:company_membership_request' row.company.slug %}">
                                 {% csrf_token %}
-                                <button class="btn btn-sm btn-outline-primary" type="submit">
+                                <button class="btn btn-outline-primary company-directory-action" type="submit">
                                     {% if row.membership %}Request to rejoin{% else %}Request to join{% endif %}
                                 </button>
                             </form>

@@ -1,7 +1,11 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from threading import Barrier
+from unittest import skipUnless
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.db import connection, close_old_connections
+from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -314,6 +318,7 @@ class RecruitmentTests(TestCase):
                 "location": "Dhaka",
                 "deadline": deadline,
                 "status": Job.Status.OPEN,
+                "version": self.job.version,
             },
             HTTP_HOST="localhost",
         )
@@ -410,6 +415,60 @@ class RecruitmentTests(TestCase):
         self.assertFalse(self.job.is_expired)
         self.job.deadline = timezone.now() - timedelta(seconds=1)
         self.assertTrue(self.job.is_expired)
+
+
+    def test_job_list_search_matches_title_company_location_and_description(self):
+        other_company = Company.objects.create(name="PixelForge", slug="pixelforge")
+        second = Job.objects.create(
+            company=other_company,
+            title="Product Designer",
+            description="Design useful products.",
+            location="Dhaka",
+            status=Job.Status.OPEN,
+            deadline=timezone.now() + timedelta(days=6),
+        )
+        by_title = self.client.get(reverse("recruitment:job_list"), {"q": "junior"}, HTTP_HOST="localhost")
+        self.assertEqual([job.pk for job in by_title.context["page_obj"].object_list], [self.job.pk])
+        by_company = self.client.get(reverse("recruitment:job_list"), {"q": "pixelforge"}, HTTP_HOST="localhost")
+        self.assertEqual([job.pk for job in by_company.context["page_obj"].object_list], [second.pk])
+        by_location = self.client.get(reverse("recruitment:job_list"), {"q": "remote"}, HTTP_HOST="localhost")
+        self.assertEqual([job.pk for job in by_location.context["page_obj"].object_list], [self.job.pk])
+        by_description = self.client.get(
+            reverse("recruitment:job_list"),
+            {"q": "useful software"},
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(
+            [job.pk for job in by_description.context["page_obj"].object_list],
+            [self.job.pk],
+        )
+
+    def test_stale_job_edit_is_rejected(self):
+        CompanyMembership.objects.create(
+            company=self.company,
+            user=self.employer,
+            role=CompanyMembership.Role.OWNER,
+        )
+        stale_version = self.job.version
+        self.job.title = "Newer title"
+        self.job.save()
+        self.client.force_login(self.employer)
+        response = self.client.post(
+            reverse("recruitment:job_edit", kwargs={"slug": self.company.slug, "job_id": self.job.pk}),
+            {
+                "title": "Older title",
+                "description": self.job.description,
+                "location": self.job.location,
+                "deadline": (timezone.now() + timedelta(days=8)).strftime("%Y-%m-%dT%H:%M"),
+                "status": Job.Status.OPEN,
+                "version": stale_version,
+            },
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(response.status_code, 409)
+        self.assertIn(f'value="{stale_version}"', response.content.decode())
+        self.job.refresh_from_db()
+        self.assertEqual(self.job.title, "Newer title")
 
     def test_job_list_only_shows_open_unexpired_jobs_for_active_companies(self):
         expired_job = Job.objects.create(
@@ -529,4 +588,65 @@ class RecruitmentTests(TestCase):
                 job=self.job,
                 applicant=self.applicant,
             ).exists()
+        )
+
+
+@skipUnless(connection.vendor == "postgresql", "Requires PostgreSQL row locking")
+@override_settings(ALLOWED_HOSTS=["localhost"])
+class ApplicationConcurrencyTests(TransactionTestCase):
+    reset_sequences = True
+
+    def setUp(self):
+        user_model = get_user_model()
+        self.applicant = user_model.objects.create_user(
+            email="parallel-applicant@example.test",
+            password="test-password",
+        )
+        employer = user_model.objects.create_user(
+            email="parallel-employer@example.test",
+            password="test-password",
+        )
+        company = Company.objects.create(name="Parallel Co", slug="parallel-co")
+        self.job = Job.objects.create(
+            company=company,
+            title="Concurrent role",
+            description="A role used by the concurrency test.",
+            location="Remote",
+            status=Job.Status.OPEN,
+            deadline=timezone.now() + timedelta(days=3),
+        )
+        self.resume = Resume.objects.create(
+            owner=self.applicant,
+            file="resumes/parallel.pdf",
+            label="Parallel resume",
+        )
+
+    def test_parallel_duplicate_applications_create_only_one_record(self):
+        barrier = Barrier(2)
+        url = reverse("recruitment:apply", args=[self.job.pk])
+
+        def submit():
+            close_old_connections()
+            client = Client()
+            client.force_login(self.applicant)
+            barrier.wait(timeout=10)
+            try:
+                return client.post(
+                    url,
+                    {"resume": self.resume.pk},
+                    HTTP_HOST="localhost",
+                ).status_code
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            statuses = list(pool.map(lambda _: submit(), range(2)))
+
+        self.assertCountEqual(statuses, [302, 409])
+        self.assertEqual(
+            JobApplication.objects.filter(
+                job=self.job,
+                applicant=self.applicant,
+            ).count(),
+            1,
         )

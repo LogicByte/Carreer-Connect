@@ -2,7 +2,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.text import slugify
@@ -64,6 +64,7 @@ def _company_for_member(request, slug, roles):
 
 def job_list_view(request):
     now = timezone.now()
+    query = request.GET.get('q', '').strip()
     jobs = (
         Job.objects.filter(
             company__status=Company.Status.ACTIVE,
@@ -73,8 +74,19 @@ def job_list_view(request):
         .select_related("company")
         .order_by("deadline", "pk")
     )
+    if query:
+        jobs = jobs.filter(
+            Q(title__icontains=query)
+            | Q(company__name__icontains=query)
+            | Q(location__icontains=query)
+            | Q(description__icontains=query)
+        )
     page_obj = Paginator(jobs, 12).get_page(request.GET.get("page"))
-    return render(request, "recruitment/job_list.html", {"page_obj": page_obj})
+    return render(
+        request,
+        "recruitment/job_list.html",
+        {"page_obj": page_obj, "query": query},
+    )
 
 
 def job_detail_view(request, job_id):
@@ -395,16 +407,34 @@ def job_create_view(request, slug):
 
 
 @login_required
+@transaction.atomic
 def job_edit_view(request, slug, job_id):
     company = _company_for_member(request, slug, COMPANY_JOB_MANAGER_ROLES)
-    job = get_object_or_404(
-        Job.objects.filter(company=company).exclude(status=Job.Status.REMOVED),
-        pk=job_id,
-    )
+    queryset = Job.objects.filter(company=company).exclude(status=Job.Status.REMOVED)
+    if request.method == 'POST':
+        queryset = queryset.select_for_update()
+    job = get_object_or_404(queryset, pk=job_id)
     form = JobForm(
         request.POST if request.method == "POST" else None,
         instance=job,
     )
+    if request.method == "POST" and str(job.version) != request.POST.get("version"):
+        form.add_error(
+            None,
+            "This job changed while you were editing it. Reload and try again.",
+        )
+        return render(
+            request,
+            "recruitment/job_form.html",
+            {
+                "company": company,
+                "form": form,
+                "job": job,
+                "page_title": "Edit job",
+                "edit_version": request.POST.get("version", ""),
+            },
+            status=409,
+        )
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Job listing updated.")
@@ -417,6 +447,7 @@ def job_edit_view(request, slug, job_id):
             "form": form,
             "job": job,
             "page_title": "Edit job",
+            "edit_version": job.version,
         },
     )
 

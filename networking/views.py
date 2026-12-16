@@ -150,6 +150,22 @@ def post_create_view(request):
 
 @require_POST
 @login_required
+def post_delete_view(request, post_id):
+    deleted_count = Post.objects.filter(
+        pk=post_id,
+        author=request.user,
+        status=Post.Status.ACTIVE,
+    ).update(status=Post.Status.DELETED)
+    if not deleted_count:
+        get_object_or_404(Post, pk=post_id, author=request.user)
+        messages.info(request, "This post has already been deleted.")
+    else:
+        messages.success(request, "Your post has been deleted.")
+    return redirect("accounts:profile", username=request.user.email)
+
+
+@require_POST
+@login_required
 def like_view(request, post_id):
     post = get_object_or_404(Post.objects.visible_to(request.user), pk=post_id)
     like, created = Like.objects.get_or_create(user=request.user, post=post)

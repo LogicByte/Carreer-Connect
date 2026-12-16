@@ -1,9 +1,15 @@
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from unittest import skipUnless
+
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.core.exceptions import ValidationError
+from django.db import connection, close_old_connections
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Article, ArticleCategory, ArticleTag, Bookmark, Tag
+from .models import Article, ArticleCategory, ArticleComment, ArticleTag, Bookmark, Tag
 
 
 @override_settings(ALLOWED_HOSTS=["localhost"])
@@ -109,6 +115,7 @@ class ArticleTests(TestCase):
                 "category": self.category.pk,
                 "status": Article.Status.PUBLISHED,
                 "tags": [tag.pk],
+                "version": draft.version,
             },
             HTTP_HOST="localhost",
         )
@@ -160,6 +167,7 @@ class ArticleTests(TestCase):
                 "category": self.category.pk,
                 "status": Article.Status.UNPUBLISHED,
                 "tags": [],
+                "version": article.version,
             },
             HTTP_HOST="localhost",
         )
@@ -213,6 +221,135 @@ class ArticleTests(TestCase):
         author_response = self.client.get(detail_url, HTTP_HOST="localhost")
         self.assertEqual(author_response.status_code, 200)
 
+
+    def test_home_and_article_list_support_featured_search_and_categories(self):
+        featured = self.create_article(slug="featured")
+        second_category = ArticleCategory.objects.create(name="Interviews", slug="interviews")
+        other = Article.objects.create(
+            author=self.reader,
+            category=second_category,
+            title="Interview lessons",
+            slug="interview-lessons",
+            body="Lessons from an interview.",
+            status=Article.Status.PUBLISHED,
+            published_at=timezone.now(),
+        )
+        home = self.client.get(reverse("home"), HTTP_HOST="localhost")
+        self.assertEqual(list(home.context["featured_articles"]), [])
+
+        for index in range(2):
+            ArticleComment.objects.create(
+                article=featured,
+                author=self.reader,
+                body=f"Comment {index + 1}",
+            )
+        home = self.client.get(reverse("home"), HTTP_HOST="localhost")
+        self.assertEqual(list(home.context["featured_articles"]), [])
+
+        third_comment = ArticleComment.objects.create(
+            article=featured,
+            author=self.reader,
+            body="Third comment",
+        )
+        home = self.client.get(reverse("home"), HTTP_HOST="localhost")
+        self.assertEqual(list(home.context["featured_articles"]), [featured])
+        third_comment.delete()
+        home = self.client.get(reverse("home"), HTTP_HOST="localhost")
+        self.assertEqual(list(home.context["featured_articles"]), [])
+
+        for index in range(3):
+            ArticleComment.objects.create(
+                article=featured,
+                author=self.reader,
+                body=f"Search comment {index + 1}",
+            )
+
+        filtered = self.client.get(
+            reverse("articles:article_list"),
+            {"q": "useful", "category": self.category.slug},
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(list(filtered.context["page_obj"].object_list), [featured])
+        self.assertContains(filtered, "Search article titles")
+
+        category_only = self.client.get(
+            reverse("articles:article_list"),
+            {"category": second_category.slug},
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(list(category_only.context["page_obj"].object_list), [other])
+
+    def test_article_search_matches_title_excerpt_body_and_tags_once(self):
+        article = self.create_article(slug="search-fields")
+        article.excerpt = "Mentorship tips for new developers."
+        article.body = "Python programming skills grow with practice."
+        article.save()
+        tag = Tag.objects.create(name="Python community", slug="python-community")
+        ArticleTag.objects.create(article=article, tag=tag)
+
+        for query in ("useful", "mentorship", "programming", "community"):
+            with self.subTest(query=query):
+                response = self.client.get(
+                    reverse("articles:article_list"),
+                    {"q": query},
+                    HTTP_HOST="localhost",
+                )
+                results = list(response.context["page_obj"].object_list)
+                self.assertEqual(results, [article])
+
+        duplicate_match = self.client.get(
+            reverse("articles:article_list"),
+            {"q": "Python"},
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(
+            list(duplicate_match.context["page_obj"].object_list),
+            [article],
+        )
+
+    def test_signed_in_member_can_comment_on_published_article(self):
+        article = self.create_article()
+        url = reverse("articles:article_comment", kwargs={"slug": article.slug})
+        anonymous = self.client.post(url, {"body": "A helpful comment."}, HTTP_HOST="localhost")
+        self.assertEqual(anonymous.status_code, 302)
+        self.assertFalse(ArticleComment.objects.exists())
+
+        self.client.force_login(self.reader)
+        response = self.client.post(url, {"body": "A helpful comment."}, HTTP_HOST="localhost")
+        self.assertEqual(response.status_code, 302)
+        comment = ArticleComment.objects.get()
+        self.assertEqual(comment.article, article)
+        self.assertEqual(comment.author, self.reader)
+        detail = self.client.get(
+            reverse("articles:article_detail", kwargs={"slug": article.slug}),
+            HTTP_HOST="localhost",
+        )
+        self.assertContains(detail, "A helpful comment.")
+
+    def test_stale_article_edit_is_rejected(self):
+        article = self.create_article(status=Article.Status.DRAFT, slug="stale-article")
+        old_version = article.version
+        article.body = "A newer edit."
+        article.save()
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse("articles:article_edit", kwargs={"slug": article.slug}),
+            {
+                "title": article.title,
+                "excerpt": article.excerpt,
+                "body": "An older edit.",
+                "category": self.category.pk,
+                "status": Article.Status.DRAFT,
+                "tags": [],
+                "version": old_version,
+            },
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(response.status_code, 409)
+        self.assertIn(f'value="{old_version}"', response.content.decode())
+        article.refresh_from_db()
+        self.assertEqual(article.body, "A newer edit.")
+
     def test_bookmark_is_post_only_and_toggles(self):
         article = self.create_article()
         bookmark_url = reverse("articles:bookmark", kwargs={"slug": article.slug})
@@ -232,3 +369,56 @@ class ArticleTests(TestCase):
         self.assertFalse(
             Bookmark.objects.filter(user=self.reader, article=article).exists()
         )
+
+
+@skipUnless(connection.vendor == "postgresql", "Requires PostgreSQL row locking")
+@override_settings(ALLOWED_HOSTS=["localhost"])
+class ArticleTagConcurrencyTests(TransactionTestCase):
+    reset_sequences = True
+
+    def setUp(self):
+        user_model = get_user_model()
+        self.user = user_model.objects.create_user(
+            email="tag-writer@example.test",
+            password="test-password",
+        )
+        category = ArticleCategory.objects.create(name="Concurrency", slug="concurrency")
+        self.article = Article.objects.create(
+            author=self.user,
+            category=category,
+            title="Concurrent tags",
+            slug="concurrent-tags",
+            body="Testing tag limits.",
+            status=Article.Status.PUBLISHED,
+            published_at=timezone.now(),
+        )
+        tags = [
+            Tag.objects.create(name=f"Existing {i}", slug=f"existing-{i}")
+            for i in range(4)
+        ]
+        for tag in tags:
+            ArticleTag.objects.create(article=self.article, tag=tag)
+        self.competing_tags = [
+            Tag.objects.create(name=f"Competing {i}", slug=f"competing-{i}")
+            for i in range(2)
+        ]
+
+    def test_parallel_tag_adds_cannot_exceed_five(self):
+        barrier = Barrier(2)
+
+        def add_tag(tag):
+            close_old_connections()
+            barrier.wait(timeout=10)
+            try:
+                ArticleTag.objects.create(article_id=self.article.pk, tag=tag)
+                return True
+            except ValidationError:
+                return False
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(add_tag, self.competing_tags))
+
+        self.assertEqual(sum(results), 1)
+        self.assertEqual(ArticleTag.objects.filter(article=self.article).count(), 5)

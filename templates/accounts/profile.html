@@ -34,6 +34,14 @@
                             <strong>{{ following_count }}</strong>
                             Following
                         </span>
+                        {% if user.is_authenticated and user.pk == profile_user.pk %}
+                            <a class="profile-stat profile-stat-link"
+                               href="{% url 'articles:bookmark_list' %}"
+                               aria-label="View {{ saved_articles_count }} saved articles">
+                                <strong>{{ saved_articles_count }}</strong>
+                                Saved articles
+                            </a>
+                        {% endif %}
                     </div>
                 </div>
                 {% if user.is_authenticated and user.pk == profile_user.pk %}
@@ -53,12 +61,21 @@
         <div class="profile-post-list">
             {% for post in posts %}
                 <article class="profile-post-card">
-                    <div class="profile-post-meta">
-                        <span>{{ post.created_at|date:"M j, Y" }}</span>
-                        <span aria-hidden="true">&middot;</span>
-                        <span>{{ post.like_count }} {% if post.like_count == 1 %}like{% else %}likes{% endif %}</span>
-                        <span aria-hidden="true">&middot;</span>
-                        <span>{{ post.comment_count }} {% if post.comment_count == 1 %}comment{% else %}comments{% endif %}</span>
+                    <div class="profile-post-topline">
+                        <div class="profile-post-meta">
+                            <span>{{ post.created_at|date:"M j, Y" }}</span>
+                            <span aria-hidden="true">&middot;</span>
+                            <span>{{ post.like_count }} {% if post.like_count == 1 %}like{% else %}likes{% endif %}</span>
+                            <span aria-hidden="true">&middot;</span>
+                            <span>{{ post.comment_count }} {% if post.comment_count == 1 %}comment{% else %}comments{% endif %}</span>
+                        </div>
+                        {% if user.is_authenticated and user.pk == profile_user.pk %}
+                            <form method="post" action="{% url 'networking:post_delete' post.pk %}"
+                                  onsubmit="return confirm('Delete this post from your profile and feed?');">
+                                {% csrf_token %}
+                                <button class="btn btn-sm btn-outline-danger" type="submit">Delete post</button>
+                            </form>
+                        {% endif %}
                     </div>
                     {% if post.body %}
                         <div class="profile-post-body">{{ post.body|linebreaksbr }}</div>
@@ -120,6 +137,15 @@
                         {% if user.is_authenticated and user.pk == profile_user.pk and article.status != "REMOVED" %}
                             <a class="btn btn-sm btn-outline-primary"
                                href="{% url 'articles:article_edit' article.slug %}">Edit</a>
+                        {% endif %}
+                        {% if user.is_authenticated and user.pk == profile_user.pk %}
+                            <form class="profile-article-delete-form" method="post"
+                                  action="{% url 'articles:article_delete' article.slug %}"
+                                  onsubmit="return confirm('Delete this article? This will also remove its comments and bookmarks.');">
+                                {% csrf_token %}
+                                <input type="hidden" name="version" value="{{ article.version }}">
+                                <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+                            </form>
                         {% endif %}
                     </div>
                 </article>

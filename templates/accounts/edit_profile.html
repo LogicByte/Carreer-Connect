@@ -42,7 +42,7 @@
                     {% endfor %}
                 </fieldset>
 
-                <div class="d-flex flex-column flex-sm-row justify-content-end gap-2">
+                <div class="form-action-row">
                     <a class="btn btn-light" href="{% url 'accounts:profile' username=user.email %}">Cancel</a>
                     <button class="btn btn-primary" type="submit">Save profile</button>
                 </div>

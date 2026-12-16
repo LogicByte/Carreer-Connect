@@ -131,6 +131,22 @@ class UserProfileTests(TestCase):
         self.assertEqual(self.user.profile.headline, "Software Engineer")
         self.assertEqual(self.user.profile.bio, "Building useful things.")
 
+    def test_staff_admin_can_manage_users_and_comments(self):
+        staff = get_user_model().objects.create_superuser(
+            email="admin@example.test",
+            password="test-password",
+        )
+        self.client.force_login(staff)
+        for route_name in (
+            "admin:accounts_user_changelist",
+            "admin:accounts_user_add",
+            "admin:articles_articlecomment_changelist",
+            "admin:networking_comment_changelist",
+        ):
+            with self.subTest(route=route_name):
+                response = self.client.get(reverse(route_name), HTTP_HOST="localhost")
+                self.assertEqual(response.status_code, 200)
+
     def test_logout_requires_post_and_logs_out(self):
         self.client.force_login(self.user)
         get_response = self.client.get(

@@ -7,7 +7,7 @@ from django.db.models import Count
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from articles.models import Article
+from articles.models import Article, Bookmark
 from networking.models import Follow, Post
 
 from .forms import (
@@ -74,6 +74,12 @@ def profile_view(request, username):
     profile, _ = UserProfile.objects.get_or_create(user=profile_user)
     followers_count = Follow.objects.filter(followed=profile_user).count()
     following_count = Follow.objects.filter(follower=profile_user).count()
+    saved_articles_count = 0
+    if request.user.is_authenticated and request.user.pk == profile_user.pk:
+        saved_articles_count = Bookmark.objects.filter(
+            user=profile_user,
+            article__status=Article.Status.PUBLISHED,
+        ).count()
 
     posts = (
         Post.objects.filter(
@@ -106,6 +112,7 @@ def profile_view(request, username):
             "posts": posts,
             "followers_count": followers_count,
             "following_count": following_count,
+            "saved_articles_count": saved_articles_count,
             "articles": articles,
         },
     )

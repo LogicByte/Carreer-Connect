@@ -94,9 +94,115 @@ a:hover {
     color: var(--cc-indigo);
 }
 
-.nav-user-label {
-    color: #475569;
+.site-navbar .nav-link.active {
+    position: relative;
+    color: var(--cc-indigo);
+    font-weight: 650;
+}
+
+.site-navbar .nav-link.active::after {
+    position: absolute;
+    right: 12px;
+    bottom: 2px;
+    left: 12px;
+    height: 3px;
+    border-radius: 999px;
+    background: var(--cc-indigo);
+    content: "";
+}
+
+.nav-profile-link {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 4px 14px 4px 4px;
+    border: 1px solid #e2e7e1;
+    border-radius: 999px;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(32, 41, 35, 0.1);
+    color: #334155;
     font-size: 0.9rem;
+    font-weight: 620;
+    line-height: 1.2;
+    text-decoration: none;
+    transition: border-color 160ms ease, background-color 160ms ease,
+        box-shadow 160ms ease, color 160ms ease;
+}
+
+.nav-profile-link:hover,
+.nav-profile-link:focus-visible,
+.nav-profile-link[aria-current="page"] {
+    border-color: #b9cec4;
+    background: #edf3ee;
+    box-shadow: 0 3px 10px rgba(39, 100, 85, 0.15);
+    color: var(--cc-indigo-dark);
+}
+
+.nav-profile-link:focus-visible {
+    outline: 3px solid rgba(var(--bs-primary-rgb), 0.22);
+    outline-offset: 2px;
+}
+
+.nav-profile-avatar {
+    display: inline-grid;
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+    place-items: center;
+    border: 1px solid #dce7df;
+    border-radius: 50%;
+    background: #edf3ee;
+    color: var(--cc-indigo-dark);
+    font-size: 0.82rem;
+    font-weight: 750;
+}
+
+.nav-account-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.nav-logout-form {
+    display: inline-flex;
+    margin: 0;
+}
+
+.nav-logout-icon {
+    display: inline-grid;
+    width: 38px;
+    height: 38px;
+    place-items: center;
+    padding: 0;
+    border: 1px solid #f0c8cc;
+    border-radius: 50%;
+    background: #fff;
+    color: #b42332;
+    cursor: pointer;
+    transition: background-color 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+
+.nav-logout-icon svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+
+.nav-logout-icon:hover,
+.nav-logout-icon:focus-visible {
+    border-color: #e4a4ab;
+    background: #fff1f2;
+    box-shadow: 0 2px 8px rgba(180, 35, 50, 0.14);
+}
+
+.nav-logout-icon:focus-visible {
+    outline: 2px solid rgba(180, 35, 50, 0.35);
+    outline-offset: 2px;
 }
 
 .logout-form {
@@ -752,6 +858,23 @@ a:hover {
     font-weight: 720;
 }
 
+.profile-stat-link {
+    text-decoration: none;
+    transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.profile-stat-link:hover,
+.profile-stat-link:focus-visible {
+    border-color: #b9cec4;
+    background: #edf3ee;
+    color: var(--cc-indigo-dark);
+}
+
+.profile-stat-link:focus-visible {
+    outline: 3px solid rgba(var(--bs-primary-rgb), 0.22);
+    outline-offset: 2px;
+}
+
 .profile-bio {
     margin: 1rem 0 0;
     color: #475569;
@@ -798,6 +921,18 @@ a:hover {
     gap: 0.4rem;
     color: #94a3b8;
     font-size: 0.78rem;
+}
+
+.profile-post-topline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+}
+
+.profile-post-topline form {
+    margin: 0;
 }
 
 .profile-post-body {
@@ -960,6 +1095,31 @@ a:hover {
     max-width: 700px;
     margin: 0 auto 2rem;
     text-align: center;
+}
+
+.home-heading {
+    width: 100%;
+    max-width: none;
+}
+
+.home-brand-mark {
+    justify-content: center;
+    margin-bottom: 1.25rem;
+    font-size: 1.75rem;
+    gap: 0.8rem;
+}
+
+.home-brand-icon {
+    width: 3rem;
+    height: 3rem;
+    border-radius: 0.7rem;
+    font-size: 1.4rem;
+}
+
+.recruitment-heading.home-heading h1 {
+    white-space: nowrap;
+    font-size: clamp(0.68rem, 3.55vw, 2.5rem);
+    letter-spacing: -0.04em;
 }
 
 .recruitment-heading h1,
@@ -1373,6 +1533,19 @@ a:hover {
     backdrop-filter: none;
 }
 
+.home-brand-mark {
+    color: var(--cc-slate);
+}
+
+.home-brand-mark:hover,
+.home-brand-mark:focus-visible {
+    color: var(--cc-slate);
+}
+
+.home-brand-icon {
+    background: var(--cc-indigo);
+}
+
 .brand-icon {
     border-radius: 0.55rem;
 }
@@ -1487,6 +1660,11 @@ a:hover {
 .profile-article-footer > span:first-child {
     margin-right: auto;
 }
+
+.profile-article-delete-form,
+.article-reading form[action*="/delete/"] {
+    margin: 0;
+}
 .company-access-row {
     display: flex;
     flex-wrap: wrap;
@@ -1526,5 +1704,202 @@ a:hover {
         width: 100%;
         justify-content: flex-start;
         margin-left: 0;
+    }
+}
+
+/* Shared control rhythm */
+:root {
+    --cc-control-radius: 8px;
+    --cc-control-gap: 8px;
+}
+
+.btn {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cc-control-gap);
+    padding: 8px 16px;
+    border-radius: var(--cc-control-radius);
+    font-size: 14px;
+    font-weight: 550;
+    line-height: 20px;
+    text-align: center;
+    transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease;
+}
+
+.btn.btn-sm {
+    min-height: 36px;
+    padding: 6px 12px;
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.btn.btn-lg {
+    min-height: 48px;
+    padding: 12px 20px;
+    font-size: 16px;
+    line-height: 22px;
+}
+
+.btn:focus-visible,
+.logout-link:focus-visible,
+.post-action-button:focus-visible,
+.navbar-toggler:focus-visible {
+    outline: 3px solid rgba(var(--bs-primary-rgb), 0.28);
+    outline-offset: 2px;
+    box-shadow: none;
+}
+
+.logout-link {
+    display: inline-flex;
+    min-height: 36px;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+}
+
+.navbar-nav {
+    gap: 4px;
+}
+
+.site-navbar .nav-link {
+    display: inline-flex;
+    min-height: 36px;
+    align-items: center;
+    padding: 8px 12px;
+}
+
+.navbar-toggler {
+    display: inline-flex;
+    min-width: 40px;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    border-radius: var(--cc-control-radius);
+}
+
+.form-control {
+    min-height: 48px;
+    padding: 12px;
+    border-radius: var(--cc-control-radius);
+}
+
+.form-select:not(.form-select-sm) {
+    min-height: 48px;
+    padding-block: 10px;
+    border-radius: var(--cc-control-radius);
+}
+
+.form-select.form-select-sm {
+    min-height: 36px;
+    padding-block: 6px;
+}
+
+form[role="search"] .btn {
+    min-height: 48px;
+    white-space: nowrap;
+}
+
+.company-directory-row {
+    row-gap: 12px !important;
+}
+
+.company-directory-action-form {
+    margin: 0;
+}
+
+.company-directory-row .company-directory-action {
+    display: inline-flex;
+    box-sizing: border-box !important;
+    width: 156px;
+    min-width: 156px;
+    max-width: 156px;
+    min-height: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+}
+
+.company-directory-status {
+    border-radius: var(--cc-control-radius);
+    font-size: 13px;
+    font-weight: 550;
+}
+
+.home-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--cc-control-gap);
+    margin-top: 24px;
+}
+
+.form-action-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--cc-control-gap);
+}
+
+.post-actions {
+    align-items: center;
+    gap: var(--cc-control-gap);
+}
+
+.post-action-button {
+    min-width: 40px;
+    min-height: 40px;
+    justify-content: center;
+    gap: var(--cc-control-gap);
+    padding: 8px 12px;
+    border-radius: var(--cc-control-radius);
+}
+
+.comment-form {
+    gap: var(--cc-control-gap);
+}
+
+.comment-form .btn {
+    min-height: 40px;
+}
+
+.profile-article-footer {
+    gap: var(--cc-control-gap);
+}
+
+@media (max-width: 575.98px) {
+    .home-actions {
+        display: grid;
+        grid-template-columns: 1fr;
+        width: min(100%, 400px);
+        margin-inline: auto;
+    }
+
+    .home-actions .btn {
+        width: 100%;
+    }
+
+    .form-action-row {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .form-action-row > .btn,
+    .form-action-row > button {
+        width: 100%;
+    }
+
+    .company-directory-row > div:first-child {
+        flex: 1 0 100%;
+    }
+
+    .company-directory-action-form,
+    .company-directory-row .company-directory-action {
+        width: 100%;
+        min-width: 0;
+        max-width: none;
     }
 }

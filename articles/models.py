@@ -76,6 +76,7 @@ class Article(models.Model):
         default=Status.DRAFT,
     )
     published_at = models.DateTimeField(null=True, blank=True)
+    version = models.PositiveIntegerField(default=1)
 
     objects = ArticleManager()
 
@@ -87,6 +88,14 @@ class Article(models.Model):
 
     def __str__(self):
         return self.title
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            self.version += 1
+            fields = kwargs.get('update_fields')
+            if fields is not None:
+                kwargs['update_fields'] = tuple(set(fields) | {'version'})
+        return super().save(*args, **kwargs)
 
 
 class ArticleTag(models.Model):
@@ -121,8 +130,12 @@ class ArticleTag(models.Model):
             )
 
     def save(self, *args, **kwargs):
-        self.full_clean()
-        return super().save(*args, **kwargs)
+        from django.db import transaction
+
+        with transaction.atomic():
+            Article.objects.select_for_update().get(pk=self.article_id)
+            self.full_clean()
+            return super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.article}: {self.tag}"
@@ -151,3 +164,24 @@ class Bookmark(models.Model):
 
     def __str__(self):
         return f"{self.user} bookmarked {self.article}"
+
+
+class ArticleComment(models.Model):
+    article = models.ForeignKey(
+        Article,
+        on_delete=models.CASCADE,
+        related_name="comments",
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="article_comments",
+    )
+    body = models.TextField(max_length=1000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('-created_at', '-pk')
+
+    def __str__(self):
+        return f"Comment by {self.author} on {self.article}"

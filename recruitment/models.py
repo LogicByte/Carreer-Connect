@@ -84,6 +84,7 @@ class Job(models.Model):
         default=Status.DRAFT,
     )
     deadline = models.DateTimeField()
+    version = models.PositiveIntegerField(default=1)
 
     class Meta:
         ordering = ("deadline", "pk")
@@ -94,6 +95,14 @@ class Job(models.Model):
 
     def __str__(self):
         return f"{self.title} at {self.company.name}"
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            self.version += 1
+            fields = kwargs.get('update_fields')
+            if fields is not None:
+                kwargs['update_fields'] = tuple(set(fields) | {'version'})
+        return super().save(*args, **kwargs)
 
 
 class Resume(models.Model):

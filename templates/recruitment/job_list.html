@@ -9,6 +9,7 @@
             <span class="eyebrow">Your next step</span>
             <h1>Find work that moves you forward</h1>
             <p>Explore current opportunities from CareerConnect companies.</p>
+            <form method="get" class="row g-2 mt-3" role="search"><div class="col-md-9"><label class="visually-hidden" for="job-search">Search jobs</label><input id="job-search" class="form-control" type="search" name="q" value="{{ query }}" placeholder="Search by role, company, or location"></div><div class="col-md-3"><button class="btn btn-outline-primary w-100" type="submit">Search jobs</button></div></form>
         </header>
 
         <div class="job-list">
@@ -47,11 +48,11 @@
         {% if page_obj.has_other_pages %}
             <nav class="job-pagination" aria-label="Job listing pages">
                 {% if page_obj.has_previous %}
-                    <a class="btn btn-outline-secondary" href="?page={{ page_obj.previous_page_number }}">Previous</a>
+                    <a class="btn btn-outline-secondary" href="?page={{ page_obj.previous_page_number }}&amp;q={{ query|urlencode }}">Previous</a>
                 {% endif %}
                 <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
                 {% if page_obj.has_next %}
-                    <a class="btn btn-outline-secondary" href="?page={{ page_obj.next_page_number }}">Next</a>
+                    <a class="btn btn-outline-secondary" href="?page={{ page_obj.next_page_number }}&amp;q={{ query|urlencode }}">Next</a>
                 {% endif %}
             </nav>
         {% endif %}
